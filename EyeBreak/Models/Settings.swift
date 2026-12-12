@@ -61,6 +61,7 @@ class AppSettings: ObservableObject {
     @AppStorage("ambientRemindersEnabled") var ambientRemindersEnabled: Bool = false
     @AppStorage("ambientReminderIntervalMinutes") var ambientReminderIntervalMinutes: Int = 5 // Pop up every 5 minutes
     @AppStorage("ambientReminderDurationSeconds") var ambientReminderDurationSeconds: Int = 8 // Stay for 8 seconds
+    @AppStorage("ambientReminderStyle") private var ambientReminderStyleRaw: String = AmbientReminderStyle.face.rawValue
     @AppStorage("customReminderEmoji") var customReminderEmoji: String = "" // Custom emoji
     @AppStorage("customReminderMessage") var customReminderMessage: String = "" // Custom message
     @AppStorage("useCustomReminder") var useCustomReminder: Bool = false // Use custom instead of random
@@ -125,6 +126,11 @@ class AppSettings: ObservableObject {
         }
     }
     
+    var ambientReminderStyle: AmbientReminderStyle {
+        get { AmbientReminderStyle(rawValue: ambientReminderStyleRaw) ?? .face }
+        set { ambientReminderStyleRaw = newValue.rawValue }
+    }
+
     var overlayDisplayMode: OverlayDisplayMode {
         get { OverlayDisplayMode(rawValue: overlayDisplayModeRaw) ?? .allDisplays }
         set { overlayDisplayModeRaw = newValue.rawValue }

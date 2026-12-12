@@ -557,6 +557,14 @@ struct RemindersSettingsView: View {
                 }
 
                 if settings.ambientRemindersEnabled {
+                    Picker("Style", selection: $settings.ambientReminderStyle) {
+                        ForEach(AmbientReminderStyle.allCases) { style in
+                            Text(style.title).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .help(settings.ambientReminderStyle.explanation)
+
                     EnhancedSliderCard(
                         title: "Remind Every",
                         value: settings.ambientReminderIntervalMinutes,

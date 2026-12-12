@@ -67,12 +67,13 @@ class AmbientReminderManager: ObservableObject {
             return
         }
         
-        showRandomReminder()
+        // Asked for by hand, so show it even when scheduled reminders are off.
+        _showRandomReminderInternal(bypassSchedule: false, requireEnabled: false)
     }
     
     /// Force show reminder bypassing Smart Schedule (private, called from alert)
     private func forceShowReminder() {
-        _showRandomReminderInternal(bypassSchedule: true)
+        _showRandomReminderInternal(bypassSchedule: true, requireEnabled: false)
     }
     
     // MARK: - Private Methods
@@ -131,8 +132,8 @@ class AmbientReminderManager: ObservableObject {
         _showRandomReminderInternal(bypassSchedule: false)
     }
     
-    private func _showRandomReminderInternal(bypassSchedule: Bool) {
-        guard isEnabled else { return }
+    private func _showRandomReminderInternal(bypassSchedule: Bool, requireEnabled: Bool = true) {
+        guard isEnabled || !requireEnabled else { return }
         
         let settings = AppSettings.shared
         
@@ -157,9 +158,11 @@ class AmbientReminderManager: ObservableObject {
         let activeScreen = NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) }) ?? NSScreen.main ?? NSScreen.screens[0]
         let screenFrame = activeScreen.visibleFrame
         
-        // Center horizontally, position at top with larger size for full text
-        let windowWidth: CGFloat = 420
-        let windowHeight: CGFloat = 110
+        // Center horizontally at the top. The face is a small badge; the
+        // banner needs room for its text.
+        let style = settings.ambientReminderStyle
+        let windowWidth: CGFloat = style == .face ? 220 : 420
+        let windowHeight: CGFloat = style == .face ? 160 : 110
         let x = screenFrame.midX - (windowWidth / 2)
         let y = screenFrame.maxY - windowHeight - 60  // 60pt from top
         
@@ -182,14 +185,23 @@ class AmbientReminderManager: ObservableObject {
         window.isMovable = false
         
         // Create SwiftUI view
-        let contentView = AmbientReminderView(
-            reminderType: reminderType,
-            onDismiss: { [weak self, weak window] in
-                self?.dismissReminder(window: window)
-            }
-        )
-        
-        window.contentView = NSHostingView(rootView: contentView)
+        let dismiss: () -> Void = { [weak self, weak window] in
+            self?.dismissReminder(window: window)
+        }
+
+        switch style {
+        case .face:
+            window.contentView = NSHostingView(rootView: AmbientFaceView(
+                reminderType: reminderType,
+                duration: settings.ambientReminderDurationSeconds,
+                onDismiss: dismiss
+            ))
+        case .banner:
+            window.contentView = NSHostingView(rootView: AmbientReminderView(
+                reminderType: reminderType,
+                onDismiss: dismiss
+            ))
+        }
         
         // CRITICAL: Force window to the calculated position on the active screen
         window.setFrame(windowRect, display: true, animate: false)

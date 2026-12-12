@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Animated ambient reminders.** The ambient reminder is now a small character that acts
+  out what it is asking for: it blinks slowly for "blink", and its eyes travel left, right,
+  up, down or around for the "look" reminders. It uses your ambient theme's colours, a thin
+  ring shows how long it will stay, and it honours Reduce Motion. The previous banner is
+  still available under Settings > Reminders > Style.
+
 ## [2.5.0] - 2026-12-12
 
 ### Added

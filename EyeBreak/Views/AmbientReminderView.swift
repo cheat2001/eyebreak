@@ -253,3 +253,256 @@ struct AmbientReminderView: View {
 #Preview {
     AmbientReminderView(reminderType: .blink, onDismiss: {})
 }
+
+// MARK: - Animated Face
+
+/// The ambient reminder as a small animated character instead of a text banner.
+///
+/// A round face in the reminder theme's colours that acts out what it is
+/// asking for: it blinks slowly for "blink", and its eyes travel left, right,
+/// up, down or around for the "look" reminders. A thin ring around it runs down
+/// while it is on screen. Clicking it sends it away.
+struct AmbientFaceView: View {
+    let reminderType: ReminderType
+    let duration: Int
+    let onDismiss: () -> Void
+
+    @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var appeared = false
+    @State private var eyesClosed = false
+    @State private var gaze: CGSize = .zero
+    @State private var hintVisible = false
+    @State private var ringProgress: CGFloat = 1
+    @State private var pulse = false
+
+    private var theme: ColorTheme { settings.ambientReminderTheme }
+
+    /// Dark enough to read on any of the themes' gradients.
+    private let ink = Color.black.opacity(0.62)
+
+    private let badgeSize: CGFloat = 84
+    private let faceSize: CGFloat = 66
+
+    /// Where the eyes go for this reminder, as a unit direction.
+    private var direction: CGSize {
+        switch reminderType {
+        case .lookLeft:  return CGSize(width: -1, height: 0)
+        case .lookRight: return CGSize(width: 1, height: 0)
+        case .lookUp:    return CGSize(width: 0, height: -1)
+        case .lookDown:  return CGSize(width: 0, height: 1)
+        case .blink, .lookAround, .custom: return .zero
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            badge
+                .scaleEffect(appeared ? 1 : 0.5)
+                .opacity(appeared ? 1 : 0)
+
+            Text(reminderType.message)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color.white.opacity(0.95))
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.black.opacity(0.45)))
+                .opacity(appeared ? 1 : 0)
+                .offset(y: appeared ? 0 : -4)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Room above the badge for the "look up" hint.
+        .padding(.top, 22)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: dismiss)
+        .task { await perform() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(reminderType.message)
+        .accessibilityHint("Click to dismiss")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: - Badge
+
+    private var badge: some View {
+        ZStack {
+            // Outer ring: the theme colour, deepened
+            Circle()
+                .fill(theme.backgroundColor)
+                .overlay(Circle().fill(Color.black.opacity(0.38)))
+                .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+
+            // Time left on screen
+            Circle()
+                .trim(from: 0, to: ringProgress)
+                .stroke(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .padding(4.5)
+
+            // The face
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [theme.accentColor, theme.backgroundColor],
+                        startPoint: .topTrailing,
+                        endPoint: .bottomLeading
+                    )
+                )
+                .overlay(
+                    Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                )
+                .frame(width: faceSize, height: faceSize)
+
+            if reminderType == .custom {
+                Image(systemName: reminderType.iconName)
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .scaleEffect(pulse ? 1.08 : 0.94)
+            } else {
+                features
+            }
+
+            // A nudge in the direction to look
+            if direction != .zero {
+                Image(systemName: "chevron.compact.up")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.9))
+                    .rotationEffect(.radians(atan2(direction.width, -direction.height)))
+                    .offset(
+                        x: direction.width * (hintVisible ? 50 : 42),
+                        y: direction.height * (hintVisible ? 50 : 42)
+                    )
+                    .opacity(hintVisible ? 1 : 0)
+            }
+        }
+        .frame(width: badgeSize, height: badgeSize)
+        // Leave room for the direction hint outside the badge.
+        .padding(.horizontal, 20)
+    }
+
+    /// Eyes and mouth. Both follow the gaze, the mouth a little less.
+    private var features: some View {
+        ZStack {
+            HStack(spacing: 13) {
+                eye
+                eye
+            }
+            .offset(x: gaze.width * 8, y: -5 + gaze.height * 7)
+
+            SmileShape()
+                .stroke(ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .frame(width: 15, height: 6)
+                .offset(x: gaze.width * 4, y: 13 + gaze.height * 3.5)
+        }
+    }
+
+    private var eye: some View {
+        ZStack {
+            // Open
+            Capsule()
+                .fill(ink)
+                .frame(width: 7.5, height: 12)
+                .scaleEffect(x: 1, y: eyesClosed ? 0.15 : 1)
+                .opacity(eyesClosed ? 0 : 1)
+
+            // Closed: a contented arc
+            SmileShape()
+                .stroke(ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .frame(width: 11, height: 5)
+                .rotationEffect(.degrees(180))
+                .opacity(eyesClosed ? 1 : 0)
+        }
+        .frame(width: 12, height: 13)
+    }
+
+    // MARK: - Performance
+
+    private func pause(_ seconds: Double) async -> Bool {
+        do {
+            try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Entrance, then the routine for this reminder until the view goes away.
+    private func perform() async {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.62)) {
+            appeared = true
+        }
+        withAnimation(.linear(duration: Double(max(1, duration)))) {
+            ringProgress = 0
+        }
+
+        // With Reduce Motion on, strike the pose once and hold it.
+        if reduceMotion {
+            eyesClosed = reminderType == .blink
+            gaze = direction
+            hintVisible = direction != .zero
+            return
+        }
+
+        guard await pause(0.6) else { return }
+
+        switch reminderType {
+        case .blink:
+            while !Task.isCancelled {
+                withAnimation(.easeIn(duration: 0.14)) { eyesClosed = true }
+                guard await pause(0.75) else { return }
+                withAnimation(.easeOut(duration: 0.18)) { eyesClosed = false }
+                guard await pause(0.95) else { return }
+            }
+
+        case .lookLeft, .lookRight, .lookUp, .lookDown:
+            while !Task.isCancelled {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { gaze = direction }
+                withAnimation(.easeOut(duration: 0.45)) { hintVisible = true }
+                guard await pause(1.3) else { return }
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    gaze = .zero
+                    hintVisible = false
+                }
+                guard await pause(0.6) else { return }
+            }
+
+        case .lookAround:
+            var step = 0
+            while !Task.isCancelled {
+                let angle = Double(step) * .pi / 4
+                withAnimation(.easeInOut(duration: 0.4)) {
+                    gaze = CGSize(width: sin(angle), height: -cos(angle))
+                }
+                step += 1
+                guard await pause(0.42) else { return }
+            }
+
+        case .custom:
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                pulse = true
+            }
+        }
+    }
+
+    private func dismiss() {
+        withAnimation(.easeIn(duration: 0.18)) {
+            appeared = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: onDismiss)
+    }
+}
+
+/// A shallow upward curve: a smile, or turned over, a closed eye.
+private struct SmileShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.minY),
+            control: CGPoint(x: rect.midX, y: rect.maxY * 2 - rect.minY)
+        )
+        return path
+    }
+}

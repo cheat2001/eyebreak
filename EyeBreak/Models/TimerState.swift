@@ -137,6 +137,30 @@ enum PauseDuration: CaseIterable, Identifiable {
     }
 }
 
+/// How an ambient reminder looks.
+enum AmbientReminderStyle: String, CaseIterable, Identifiable {
+    case face
+    case banner
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .face:   return "Animated Face"
+        case .banner: return "Banner"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .face:
+            return "A small character that acts out the reminder: it blinks, or looks the way it is asking you to."
+        case .banner:
+            return "A banner with an icon and a line of text."
+        }
+    }
+}
+
 /// Which displays the full-screen break overlay covers.
 enum OverlayDisplayMode: String, CaseIterable, Identifiable {
     case allDisplays
