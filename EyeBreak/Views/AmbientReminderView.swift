@@ -302,13 +302,7 @@ struct AmbientFaceView: View {
                 .scaleEffect(appeared ? 1 : 0.5)
                 .opacity(appeared ? 1 : 0)
 
-            Text(reminderType.message)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.white.opacity(0.95))
-                .lineLimit(1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Color.black.opacity(0.45)))
+            ReminderCaption(text: reminderType.message, theme: theme)
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : -4)
         }
@@ -542,13 +536,7 @@ struct WaterDropView: View {
                 .scaleEffect(appeared ? 1 : 0.6, anchor: .top)
                 .opacity(appeared ? 1 : 0)
 
-            Text(message.message)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(Color.white.opacity(0.95))
-                .lineLimit(1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Color.black.opacity(0.45)))
+            ReminderCaption(text: message.message, theme: theme)
                 .opacity(appeared ? 1 : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -744,6 +732,42 @@ private struct WaveShape: Shape {
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         path.closeSubpath()
         return path
+    }
+}
+
+// MARK: - Caption
+
+/// The line of text under a character.
+///
+/// These float over whatever the user has open, so the label cannot rely on
+/// what is behind it: it carries its own solid background in a deepened shade
+/// of the theme colour, with an edge and a shadow to lift it off both dark and
+/// light windows. Longer messages wrap onto a second line.
+private struct ReminderCaption: View {
+    let text: String
+    let theme: ColorTheme
+
+    private let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 12, weight: .semibold, design: .rounded))
+            .foregroundStyle(Color.white)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                // Opaque: black underneath, tinted with the theme colour.
+                shape
+                    .fill(Color.black)
+                    .overlay(shape.fill(theme.backgroundColor.opacity(0.5)))
+            )
+            .overlay(shape.strokeBorder(Color.white.opacity(0.2), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
+            .padding(.horizontal, 12)
     }
 }
 

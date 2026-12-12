@@ -193,8 +193,9 @@ class WaterReminderManager: ObservableObject {
         let activeScreen = NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) }) ?? NSScreen.main ?? NSScreen.screens[0]
         let screenFrame = activeScreen.visibleFrame
 
-        let windowWidth: CGFloat = 240
-        let windowHeight: CGFloat = 190
+        // Wide enough for the caption; tall enough for it to wrap to two lines.
+        let windowWidth: CGFloat = 320
+        let windowHeight: CGFloat = 216
         let windowRect = NSRect(
             x: screenFrame.midX - windowWidth / 2,
             y: screenFrame.maxY - windowHeight - 50,

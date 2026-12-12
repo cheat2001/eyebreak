@@ -161,8 +161,8 @@ class AmbientReminderManager: ObservableObject {
         // Center horizontally at the top. The face is a small badge; the
         // banner needs room for its text.
         let style = settings.ambientReminderStyle
-        let windowWidth: CGFloat = style == .face ? 220 : 420
-        let windowHeight: CGFloat = style == .face ? 160 : 110
+        let windowWidth: CGFloat = style == .face ? 280 : 420
+        let windowHeight: CGFloat = style == .face ? 184 : 110
         let x = screenFrame.midX - (windowWidth / 2)
         let y = screenFrame.maxY - windowHeight - 60  // 60pt from top
         
