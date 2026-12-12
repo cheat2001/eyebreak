@@ -11,7 +11,7 @@ interface ImportMetaEnv {
   readonly VITE_MIN_MACOS_VERSION: string
   readonly VITE_PAYPAL_URL: string
   readonly VITE_KHQR_URL: string
-  readonly VITE_GROQ_API_KEY: string
+  readonly VITE_CHAT_API_URL: string
 }
 
 interface ImportMeta {

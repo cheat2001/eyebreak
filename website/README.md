@@ -50,6 +50,12 @@ npm run build
 firebase deploy --only hosting
 ```
 
+The AI chatbot can use a standalone backend such as Vercel. Set `VITE_CHAT_API_URL` to your deployed API URL before building the site.
+
+```bash
+VITE_CHAT_API_URL=https://your-vercel-project.vercel.app/api/chat npm run build
+```
+
 ### Automatic Deployment
 
 Every push to the `main` branch that modifies files in the `website/` directory will automatically:

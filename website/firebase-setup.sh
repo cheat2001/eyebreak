@@ -54,9 +54,10 @@ EOF
     echo "🎉 Firebase setup complete!"
     echo ""
     echo "Next steps:"
-    echo "1. Build the website: npm run build"
-    echo "2. Test deploy: firebase deploy --only hosting"
-    echo "3. Setup GitHub Actions (see docs/FIREBASE_DEPLOYMENT.md)"
+    echo "1. Set VITE_CHAT_API_URL to your deployed Cloudflare Worker URL"
+    echo "2. Build the website: VITE_CHAT_API_URL=https://your-worker.workers.dev npm run build"
+    echo "3. Test deploy: firebase deploy --only hosting"
+    echo "4. Setup GitHub Actions (see docs/FIREBASE_DEPLOYMENT.md)"
     
 elif [ "$choice" == "2" ]; then
     echo ""

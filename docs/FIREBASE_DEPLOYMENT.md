@@ -1,6 +1,6 @@
 # Firebase Hosting Setup Guide
 
-This guide will help you deploy the EyeBreak website to Firebase Hosting with automatic deployment on every push to the `main` branch.
+This guide will help you deploy the EyeBreak website to Firebase Hosting. The site can stay on Firebase Hosting even if the AI chatbot runs on a separate backend such as Vercel.
 
 ## Prerequisites
 
@@ -76,17 +76,26 @@ Add these secrets to your GitHub repository:
    - Name: `FIREBASE_PROJECT_ID`
    - Value: Your Firebase project ID (e.g., "eyebreak-app")
 
-### 6. Test Manual Deployment (Optional)
+### 6. Configure Chat Worker URL
+
+If you deploy the chatbot on a separate backend, point the website build to that API URL:
+
+```bash
+cd website
+VITE_CHAT_API_URL=https://your-vercel-project.vercel.app/api/chat npm run build
+```
+
+### 7. Test Manual Deployment (Optional)
 
 Before pushing, you can test manual deployment:
 
 ```bash
 cd website
-npm run build
+VITE_CHAT_API_URL=https://your-vercel-project.vercel.app/api/chat npm run build
 firebase deploy --only hosting
 ```
 
-### 7. Push to GitHub
+### 8. Push to GitHub
 
 Once everything is configured, simply push to the `main` branch:
 
@@ -147,7 +156,7 @@ cd website && npm run build
 cd website && npm run preview
 
 # Deploy manually
-cd website && firebase deploy
+cd website && VITE_CHAT_API_URL=https://your-vercel-project.vercel.app/api/chat npm run build && firebase deploy --only hosting
 
 # Check deployment status
 firebase hosting:channel:list

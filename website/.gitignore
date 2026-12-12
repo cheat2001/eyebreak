@@ -11,6 +11,9 @@ lerna-debug.log*
 .env
 .env.local
 .env.*.local
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 
 node_modules
 dist
