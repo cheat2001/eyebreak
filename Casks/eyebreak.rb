@@ -1,6 +1,6 @@
 cask "eyebreak" do
-  version "2.5.0"
-  sha256 "4f882e331b81a469e84b902a610b17f0b5f8ac05dae7c1e959e935ee4ab9b1dc"
+  version "2.5.1"
+  sha256 "98d56a8f33e8455edb91d83e54dd2052546f6bd15933dfe7797dedd3f0299f5c"
 
   url "https://github.com/cheat2001/eyebreak/releases/download/v#{version}/EyeBreak-v#{version}.dmg"
   name "EyeBreak"
