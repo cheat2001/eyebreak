@@ -170,6 +170,8 @@ class WaterReminderManager: ObservableObject {
         }
         
         switch settings.waterReminderStyle {
+        case .drop:
+            showDropReminder(message: message)
         case .blurScreen:
             showBlurScreenReminder(message: message)
         case .ambient:
@@ -177,6 +179,61 @@ class WaterReminderManager: ObservableObject {
         }
     }
     
+    /// How long the animated drop stays on screen, and so how long it takes to fill.
+    private let dropDuration = 8
+
+    private func showDropReminder(message: WaterMessage) {
+        // Play sound if enabled
+        if AppSettings.shared.soundEnabled {
+            NSSound(named: "Glass")?.play()
+        }
+
+        // Top centre of the display in use
+        let mouseLocation = NSEvent.mouseLocation
+        let activeScreen = NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) }) ?? NSScreen.main ?? NSScreen.screens[0]
+        let screenFrame = activeScreen.visibleFrame
+
+        let windowWidth: CGFloat = 240
+        let windowHeight: CGFloat = 190
+        let windowRect = NSRect(
+            x: screenFrame.midX - windowWidth / 2,
+            y: screenFrame.maxY - windowHeight - 50,
+            width: windowWidth,
+            height: windowHeight
+        )
+
+        let window = NSWindow(
+            contentRect: windowRect,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .transient, .fullScreenAuxiliary]
+        window.hasShadow = false
+        window.isMovable = false
+        window.isReleasedWhenClosed = false
+
+        window.contentView = NSHostingView(rootView: WaterDropView(
+            message: message,
+            duration: dropDuration,
+            onDismiss: { [weak window] in
+                window?.orderOut(nil)
+            }
+        ))
+        window.setFrame(windowRect, display: true, animate: false)
+
+        // Shown without activating the app, like the other reminders
+        window.orderFrontRegardless()
+
+        // Goes away by itself once the drop has filled
+        DispatchQueue.main.asyncAfter(deadline: .now() + TimeInterval(dropDuration) + 0.6) { [weak window] in
+            window?.orderOut(nil)
+        }
+    }
+
     private func showBlurScreenReminder(message: WaterMessage) {
         // Play sound if enabled
         if AppSettings.shared.soundEnabled {

@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   up, down or around for the "look" reminders. It uses your ambient theme's colours, a thin
   ring shows how long it will stay, and it honours Reduce Motion. The previous banner is
   still available under Settings > Reminders > Style.
+- **Animated water reminders.** The water reminder is now a water-drop character from the
+  same family: the level inside it rises with a moving surface while it is on screen, so
+  the fill is the timer, and it looks contented once it is full. It is the default style;
+  Blur Screen and Ambient Pop-up are still available under Settings > Reminders > Show As.
+- Both characters switch to light features on dark themes such as Midnight and Graphite.
 
 ## [2.5.0] - 2026-12-12
 

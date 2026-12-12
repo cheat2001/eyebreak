@@ -264,6 +264,7 @@ enum SessionType: String, CaseIterable, Identifiable {
 
 /// Water reminder style options
 enum WaterReminderStyle: String, CaseIterable, Identifiable {
+    case drop = "Animated Drop"
     case blurScreen = "Blur Screen"
     case ambient = "Ambient Pop-up"
     
@@ -271,6 +272,8 @@ enum WaterReminderStyle: String, CaseIterable, Identifiable {
     
     var description: String {
         switch self {
+        case .drop:
+            return "A small water drop that fills up while it is on screen"
         case .blurScreen:
             return "Full screen blur overlay with water reminder"
         case .ambient:

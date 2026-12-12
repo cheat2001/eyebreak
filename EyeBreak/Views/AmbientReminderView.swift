@@ -279,8 +279,8 @@ struct AmbientFaceView: View {
 
     private var theme: ColorTheme { settings.ambientReminderTheme }
 
-    /// Dark enough to read on any of the themes' gradients.
-    private let ink = Color.black.opacity(0.62)
+    /// The colour of the eyes and mouth: dark on light themes, light on dark ones.
+    private var ink: Color { theme.featureInk }
 
     private let badgeSize: CGFloat = 84
     private let faceSize: CGFloat = 66
@@ -504,5 +504,271 @@ private struct SmileShape: Shape {
             control: CGPoint(x: rect.midX, y: rect.maxY * 2 - rect.minY)
         )
         return path
+    }
+}
+
+// MARK: - Animated Water Drop
+
+/// The water reminder as a small character: a drop that fills up.
+///
+/// It belongs to the same family as the ambient face, with the same features
+/// and ink, but its shape and its timer are water. The level inside rises with
+/// a moving surface while the reminder is on screen, so the fill is the
+/// countdown: when the drop is full it has had its say. Clicking sends it away.
+struct WaterDropView: View {
+    let message: WaterMessage
+    let duration: Int
+    let onDismiss: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var appeared = false
+    @State private var eyesClosed = false
+    @State private var startDate = Date()
+
+    private var theme: ColorTheme { message.theme }
+    private var ink: Color { theme.featureInk }
+    private let dropSize = CGSize(width: 78, height: 100)
+
+    /// Half full on arrival, so the face is always on water rather than on the
+    /// darker empty part of the drop.
+    private let startLevel: CGFloat = 0.5
+    private let endLevel: CGFloat = 0.97
+
+    var body: some View {
+        VStack(spacing: 8) {
+            drop
+                .offset(y: appeared ? 0 : -28)
+                .scaleEffect(appeared ? 1 : 0.6, anchor: .top)
+                .opacity(appeared ? 1 : 0)
+
+            Text(message.message)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color.white.opacity(0.95))
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.black.opacity(0.45)))
+                .opacity(appeared ? 1 : 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, 16)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: dismiss)
+        .task { await perform() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(message.message)
+        .accessibilityHint("Click to dismiss")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: - Drop
+
+    private var drop: some View {
+        ZStack {
+            // The empty part: the theme colour, deepened
+            DropShape()
+                .fill(theme.backgroundColor)
+                .overlay(DropShape().fill(Color.black.opacity(0.38)))
+                .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+
+            // The water. Redrawn from the clock rather than animated state, so
+            // the level and the surface always agree.
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
+                let elapsed = context.date.timeIntervalSince(startDate)
+                let level = reduceMotion ? 0.75 : waterLevel(at: elapsed)
+                let phase = reduceMotion ? 0 : elapsed * 2.6
+
+                ZStack {
+                    WaveShape(level: level, phase: phase, amplitude: 2.8)
+                        .fill(
+                            LinearGradient(
+                                colors: [theme.accentColor, theme.backgroundColor],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                    // A second, fainter swell gives the surface some depth.
+                    WaveShape(level: level - 0.015, phase: phase * 0.7 + 1.6, amplitude: 2.2)
+                        .fill(Color.white.opacity(0.16))
+                }
+            }
+            .padding(4)
+            .clipShape(DropShape().scale(0.9, anchor: .center))
+
+            // A soft highlight, as on a real drop
+            Ellipse()
+                .fill(Color.white.opacity(0.32))
+                .frame(width: 8, height: 15)
+                .rotationEffect(.degrees(24))
+                .offset(x: -17, y: 6)
+
+            // The face sits in the round belly of the drop.
+            ZStack {
+                HStack(spacing: 12) {
+                    eye
+                    eye
+                }
+                .offset(y: -5)
+
+                SmileShape()
+                    .stroke(ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .frame(width: 14, height: 6)
+                    .offset(y: 11)
+            }
+            .offset(y: 20)
+
+            DropShape()
+                .stroke(Color.white.opacity(0.22), lineWidth: 1)
+        }
+        .frame(width: dropSize.width, height: dropSize.height)
+    }
+
+    private var eye: some View {
+        ZStack {
+            Capsule()
+                .fill(ink)
+                .frame(width: 7, height: 11)
+                .scaleEffect(x: 1, y: eyesClosed ? 0.15 : 1)
+                .opacity(eyesClosed ? 0 : 1)
+
+            SmileShape()
+                .stroke(ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .frame(width: 10, height: 5)
+                .rotationEffect(.degrees(180))
+                .opacity(eyesClosed ? 1 : 0)
+        }
+        .frame(width: 11, height: 12)
+    }
+
+    /// Eases from half full to full over the time on screen.
+    private func waterLevel(at elapsed: TimeInterval) -> CGFloat {
+        let progress = min(1, max(0, elapsed / Double(max(1, duration))))
+        let eased = progress * progress * (3 - 2 * progress)
+        return startLevel + (endLevel - startLevel) * CGFloat(eased)
+    }
+
+    // MARK: - Performance
+
+    private func pause(_ seconds: Double) async -> Bool {
+        do {
+            try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func perform() async {
+        startDate = Date()
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) {
+            appeared = true
+        }
+
+        if reduceMotion {
+            eyesClosed = true
+            return
+        }
+
+        // A couple of ordinary blinks while filling, then a contented look
+        // once it is nearly full.
+        let contentAfter = Double(duration) * 0.78
+        var elapsed = 0.0
+        while !Task.isCancelled, elapsed + 2.2 < contentAfter {
+            guard await pause(2.0) else { return }
+            withAnimation(.easeIn(duration: 0.09)) { eyesClosed = true }
+            guard await pause(0.14) else { return }
+            withAnimation(.easeOut(duration: 0.12)) { eyesClosed = false }
+            elapsed += 2.2
+        }
+        guard await pause(max(0, contentAfter - elapsed)) else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { eyesClosed = true }
+    }
+
+    private func dismiss() {
+        withAnimation(.easeIn(duration: 0.18)) {
+            appeared = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: onDismiss)
+    }
+}
+
+/// A teardrop: a point at the top widening into a round belly.
+private struct DropShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius = rect.width / 2
+        let centre = CGPoint(x: rect.midX, y: rect.maxY - radius)
+        let tip = CGPoint(x: rect.midX, y: rect.minY)
+
+        var path = Path()
+        path.move(to: tip)
+        path.addCurve(
+            to: CGPoint(x: rect.maxX, y: centre.y),
+            control1: CGPoint(x: rect.midX + rect.width * 0.08, y: rect.minY + rect.height * 0.24),
+            control2: CGPoint(x: rect.maxX, y: centre.y - radius * 0.92)
+        )
+        // In SwiftUI's flipped coordinates this runs round the bottom.
+        path.addArc(center: centre, radius: radius, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
+        path.addCurve(
+            to: tip,
+            control1: CGPoint(x: rect.minX, y: centre.y - radius * 0.92),
+            control2: CGPoint(x: rect.midX - rect.width * 0.08, y: rect.minY + rect.height * 0.24)
+        )
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Water up to `level` (0...1 of the height) with a rippling surface.
+private struct WaveShape: Shape {
+    var level: CGFloat
+    var phase: Double
+    var amplitude: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let surface = rect.maxY - rect.height * min(1, max(0, level))
+
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: surface))
+
+        var x = rect.minX
+        while x <= rect.maxX {
+            let relative = Double((x - rect.minX) / max(1, rect.width))
+            let y = surface + CGFloat(sin(relative * .pi * 2 * 1.25 + phase)) * amplitude
+            path.addLine(to: CGPoint(x: x, y: y))
+            x += 2
+        }
+
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - Feature Colour
+
+private extension ColorTheme {
+    /// Ink for a character's eyes and mouth that stays readable on this theme.
+    ///
+    /// The features sit on a blend of the accent and background colours, so
+    /// the choice is made on their average brightness: dark ink normally,
+    /// light ink on themes such as Midnight and Graphite.
+    var featureInk: Color {
+        let brightness = (Self.luminance(ofHex: accentColorHex) + Self.luminance(ofHex: backgroundColorHex)) / 2
+        return brightness < 0.3 ? Color.white.opacity(0.92) : Color.black.opacity(0.62)
+    }
+
+    /// Relative luminance (0 = black, 1 = white) of a "#RRGGBB" colour.
+    static func luminance(ofHex hex: String) -> Double {
+        let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return 0.5 }
+
+        func channel(_ shift: UInt32) -> Double {
+            let component = Double((value >> shift) & 0xFF) / 255
+            return component <= 0.03928 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
 }
