@@ -549,6 +549,7 @@ class AppSettings: ObservableObject {
         allowSkippingBreaks = true
         countAwayAsBreak = true
         preBreakHeadsUpEnabled = true
+        ambientReminderStyle = .face
         showMenuBarCountdown = true
         dailyBreakGoal = 24
     }
