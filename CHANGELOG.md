@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.5.1] - 2026-12-12
 
 ### Added
 
@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the fill is the timer, and it looks contented once it is full. It is the default style;
   Blur Screen and Ambient Pop-up are still available under Settings > Reminders > Show As.
 - Both characters switch to light features on dark themes such as Midnight and Graphite.
+
+### Fixed
+
+- "Show Reminder" in the menu now works even when scheduled ambient reminders are off.
+- "Reset to Defaults" also restores the ambient reminder style.
 
 ## [2.5.0] - 2026-12-12
 

@@ -8,7 +8,7 @@
 export const DEFAULT_SITE_URL = 'https://eyebreak2.web.app'
 
 /** Latest released app version. Override with VITE_APP_VERSION. */
-export const DEFAULT_APP_VERSION = '2.5.0'
+export const DEFAULT_APP_VERSION = '2.5.1'
 
 /** Publish date of the latest release (YYYY-MM-DD). */
 export const LATEST_RELEASE_DATE = '2026-12-12'

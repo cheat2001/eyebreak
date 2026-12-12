@@ -16,10 +16,47 @@ interface Release {
 
 const releases: Release[] = [
   {
+    version: '2.5.1',
+    date: 'December 12, 2026',
+    title: 'Animated Reminders',
+    badge: 'Latest',
+    features: [
+      {
+        title: '👀 Animated Ambient Reminders',
+        items: [
+          'The ambient reminder is now a small character instead of a text banner',
+          'It blinks slowly for "blink", and its eyes move left, right, up, down or around for the "look" reminders',
+          'A thin ring shows how long it will stay; click it to dismiss',
+          'The banner is still available in Settings → Reminders → Style'
+        ]
+      },
+      {
+        title: '💧 Animated Water Reminders',
+        items: [
+          'A water-drop character from the same family',
+          'The level inside rises with a moving surface, so the fill is the timer',
+          'Now the default style; Blur Screen and Ambient Pop-up are still available'
+        ]
+      },
+      {
+        title: '🎨 Made to Fit',
+        items: [
+          'Both characters use your reminder theme\'s colours',
+          'Light features on dark themes such as Midnight and Graphite',
+          'Captions stay readable over any window',
+          'Both hold a still pose when Reduce Motion is on'
+        ]
+      }
+    ],
+    bugFixes: [
+      '"Show Reminder" in the menu works even when scheduled ambient reminders are off',
+      '"Reset to Defaults" also restores the ambient reminder style'
+    ]
+  },
+  {
     version: '2.5.0',
     date: 'December 12, 2026',
     title: 'Every Display, Smarter Pausing, New Look',
-    badge: 'Latest',
     features: [
       {
         title: '🖥️ Breaks on Every Display',
