@@ -16,10 +16,60 @@ interface Release {
 
 const releases: Release[] = [
   {
+    version: '2.5.0',
+    date: 'December 12, 2026',
+    title: 'Every Display, Smarter Pausing, New Look',
+    badge: 'Latest',
+    features: [
+      {
+        title: '🖥️ Breaks on Every Display',
+        items: [
+          'The break screen now covers all connected displays, not just the one under the pointer',
+          'Displays plugged in or unplugged mid-break are handled',
+          'Prefer the old behaviour? Choose "Active Display Only" in Settings → Breaks',
+          'Esc works immediately, and typing no longer lands in the app underneath'
+        ]
+      },
+      {
+        title: '⏸️ Smarter Pausing',
+        items: [
+          'Pause During Meetings: only while sharing your screen, or whenever you are in a call',
+          'Pause For 15 minutes, 30 minutes, 1 hour, 2 hours or until tomorrow',
+          'Time with the screen locked or asleep counts as a break',
+          'The app tells you why it is paused'
+        ]
+      },
+      {
+        title: '🔔 A Gentler Break',
+        items: [
+          'A small heads-up counts down the last seconds before a break',
+          'Postpone a break by 1 or 5 minutes without it counting as a skip',
+          'Optional strict mode: breaks that cannot be skipped',
+          'A different stretch or relaxation tip on each break'
+        ]
+      },
+      {
+        title: '🎨 Redesigned Settings and Themes',
+        items: [
+          'Settings rebuilt in a calmer, native macOS style',
+          'Eight built-in themes, applied everywhere with one click',
+          'Light, Dark or Match System appearance',
+          'The menu bar menu shows what the timer is doing and offers Pause and Resume'
+        ]
+      }
+    ],
+    bugFixes: [
+      'Smart Schedule now resumes reminders when work hours begin again',
+      'The timer now pauses when your Mac goes to sleep',
+      'Floating Window breaks were counted twice in statistics',
+      'The countdown no longer stalls while a menu is open',
+      'Changing the idle threshold takes effect immediately'
+    ]
+  },
+  {
     version: '2.4.1',
     date: 'August 19, 2026',
     title: 'Idle CPU Fix',
-    badge: 'Latest',
     features: [
       {
         title: '🔋 Much lower CPU and battery use',
