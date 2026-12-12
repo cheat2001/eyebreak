@@ -5,6 +5,7 @@ import Privacy from '../pages/Privacy.vue'
 import Blog from '../pages/Blog.vue'
 import BlogPost from '../pages/BlogPost.vue'
 import NotFound from '../pages/NotFound.vue'
+import { applySeo } from '../seo-head'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -52,6 +53,11 @@ const router = createRouter({
       return { top: 0, behavior: 'smooth' }
     }
   }
+})
+
+// Keep title, description, canonical URL and social tags in step with the route.
+router.afterEach((to) => {
+  applySeo(to.path)
 })
 
 export default router

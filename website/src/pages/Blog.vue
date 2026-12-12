@@ -1,94 +1,9 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import Footer from '../components/Footer.vue'
+import { blogPosts } from '../data/blogPosts'
 
 const router = useRouter()
-
-// Meta tag management
-const setMetaTag = (name: string, content: string, isProperty = false) => {
-  const attribute = isProperty ? 'property' : 'name'
-  let meta = document.querySelector(`meta[${attribute}="${name}"]`) as HTMLMetaElement
-
-  if (!meta) {
-    meta = document.createElement('meta')
-    meta.setAttribute(attribute, name)
-    document.head.appendChild(meta)
-  }
-
-  meta.content = content
-}
-
-const updateMetaTags = () => {
-  const title = 'Eye Health Blog | EyeBreak - Tips for Healthier Screen Time'
-  const description = 'Discover expert tips on eye health, the 20-20-20 rule, blue light protection, and digital wellness. Learn how to protect your eyes while working on screens.'
-
-  document.title = title
-  setMetaTag('description', description)
-  setMetaTag('og:title', title, true)
-  setMetaTag('og:description', description, true)
-  setMetaTag('og:url', 'https://eyebreak.app/blog', true)
-  setMetaTag('og:type', 'website', true)
-  setMetaTag('twitter:title', title)
-  setMetaTag('twitter:description', description)
-}
-
-const cleanupMeta = () => {
-  document.title = 'EyeBreak - Your Eyes Deserve a Break | Free macOS Eye Care App'
-}
-
-onMounted(() => {
-  updateMetaTags()
-})
-
-onUnmounted(() => {
-  cleanupMeta()
-})
-
-interface BlogPost {
-  slug: string
-  title: string
-  excerpt: string
-  date: string
-  readTime: string
-  category: string
-  image?: string
-}
-
-const blogPosts: BlogPost[] = [
-  {
-    slug: 'the-science-behind-20-20-20-rule',
-    title: 'The Science Behind the 20-20-20 Rule',
-    excerpt: 'Learn why looking at something 20 feet away for 20 seconds every 20 minutes can significantly reduce digital eye strain and improve your eye health.',
-    date: 'December 5, 2025',
-    readTime: '4 min read',
-    category: 'Eye Health'
-  },
-  {
-    slug: 'how-blue-light-affects-your-eyes',
-    title: 'How Blue Light Affects Your Eyes',
-    excerpt: 'Discover the effects of blue light from screens on your eyes and sleep patterns, and learn practical tips to protect yourself.',
-    date: 'December 1, 2025',
-    readTime: '5 min read',
-    category: 'Digital Wellness'
-  },
-  {
-    slug: 'hydration-and-eye-health',
-    title: 'Why Hydration Matters for Eye Health',
-    excerpt: 'Your eyes need proper hydration to function well. Learn how staying hydrated can prevent dry eyes and improve your overall eye comfort.',
-    date: 'November 28, 2025',
-    readTime: '3 min read',
-    category: 'Eye Health'
-  },
-  {
-    slug: 'remote-work-eye-care-tips',
-    title: 'Best Eye Care Practices for Remote Workers',
-    excerpt: 'Working from home means more screen time. Here are essential tips to keep your eyes healthy during long work sessions.',
-    date: 'November 20, 2025',
-    readTime: '6 min read',
-    category: 'Productivity'
-  }
-]
 
 const navigateToPost = (slug: string) => {
   router.push(`/blog/${slug}`)
@@ -144,7 +59,10 @@ const getCategoryColor = (category: string): string => {
             </div>
 
             <h2 class="text-2xl font-black text-white transition-colors group-hover:text-cyan-100">
-              {{ post.title }}
+              <!-- A real link, so crawlers can follow it; the whole card stays clickable. -->
+              <RouterLink :to="`/blog/${post.slug}`" @click.stop>
+                {{ post.title }}
+              </RouterLink>
             </h2>
 
             <p class="mt-4 leading-7 text-slate-400">

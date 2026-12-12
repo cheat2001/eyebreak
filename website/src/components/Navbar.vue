@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 const isScrolled = ref(false)
 const mobileMenuOpen = ref(false)
@@ -37,16 +37,6 @@ const scrollToSection = (sectionId: string) => {
   }
   mobileMenuOpen.value = false
 }
-
-const navigateToReleases = () => {
-  router.push('/releases')
-  mobileMenuOpen.value = false
-}
-
-const navigateToBlog = () => {
-  router.push('/blog')
-  mobileMenuOpen.value = false
-}
 </script>
 
 <template>
@@ -76,26 +66,26 @@ const navigateToBlog = () => {
     >
       <div class="flex h-14 items-center justify-between">
         <!-- Logo -->
-        <button @click="router.push('/')" class="group flex items-center gap-2 text-white transition-colors hover:text-cyan-100">
+        <RouterLink to="/" aria-label="EyeBreak home" class="group flex items-center gap-2 text-white transition-colors hover:text-cyan-100" @click="mobileMenuOpen = false">
           <div class="grid h-9 w-9 place-items-center rounded-full bg-cyan-300 text-slate-950 shadow-lg shadow-cyan-950/30 transition-transform group-hover:scale-105">
             <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
             </svg>
           </div>
           <span class="text-lg font-black tracking-normal">EyeBreak</span>
-        </button>
+        </RouterLink>
 
         <!-- Desktop Navigation -->
         <div class="hidden items-center gap-1 md:flex">
           <button @click="scrollToSection('features')" class="nav-link">
             Features
           </button>
-          <button @click="navigateToReleases" class="nav-link">
+          <RouterLink to="/releases" class="nav-link" @click="mobileMenuOpen = false">
             Releases
-          </button>
-          <button @click="navigateToBlog" class="nav-link">
+          </RouterLink>
+          <RouterLink to="/blog" class="nav-link" @click="mobileMenuOpen = false">
             Blog
-          </button>
+          </RouterLink>
           <button @click="scrollToSection('documentation')" class="nav-link">
             Docs
           </button>
@@ -129,12 +119,12 @@ const navigateToBlog = () => {
             <button @click="scrollToSection('features')" class="mobile-link">
               Features
             </button>
-            <button @click="navigateToReleases" class="mobile-link">
+            <RouterLink to="/releases" class="mobile-link" @click="mobileMenuOpen = false">
               Releases
-            </button>
-            <button @click="navigateToBlog" class="mobile-link">
+            </RouterLink>
+            <RouterLink to="/blog" class="mobile-link" @click="mobileMenuOpen = false">
               Blog
-            </button>
+            </RouterLink>
             <button @click="scrollToSection('documentation')" class="mobile-link">
               Docs
             </button>

@@ -59,6 +59,22 @@ Every push to the `main` branch that modifies files in the `website/` directory 
 
 See the GitHub Actions workflow at `.github/workflows/deploy-website.yml`
 
+## 🔍 SEO & Site URL
+
+The site lives at **https://eyebreak2.web.app**. That origin is defined once, in
+[`src/site.ts`](src/site.ts) (`DEFAULT_SITE_URL`), and can be overridden with `VITE_SITE_URL`.
+Canonical URLs, Open Graph tags, structured data, `sitemap.xml` and `robots.txt` are all
+derived from it, so moving to another domain is a one-line change plus a deploy.
+
+- **Per-page meta** — titles, descriptions and structured data live in [`src/seo.ts`](src/seo.ts).
+- **Blog posts** — add an entry to [`src/data/blogPosts.ts`](src/data/blogPosts.ts); the page,
+  its meta tags and its sitemap entry follow automatically.
+- **Build output** — `npm run build` writes one HTML file per page (e.g. `dist/blog/index.html`)
+  with the right `<head>` already in place, plus `404.html`, `sitemap.xml` and `robots.txt`.
+  Firebase serves unknown URLs as real 404s, so a new route needs an entry in `src/seo.ts`
+  as well as in the router.
+- **Preview exactly what Firebase serves** — `npm run build && firebase emulators:start --only hosting`.
+
 ## 🎨 Features
 
 - ✨ Modern, professional dark theme design

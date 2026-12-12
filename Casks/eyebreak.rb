@@ -5,7 +5,7 @@ cask "eyebreak" do
   url "https://github.com/cheat2001/eyebreak/releases/download/v#{version}/EyeBreak-v#{version}.dmg"
   name "EyeBreak"
   desc "Eye care reminder app that helps you take regular breaks"
-  homepage "https://eyebreak.app/"
+  homepage "https://eyebreak2.web.app/"
 
   livecheck do
     url :url

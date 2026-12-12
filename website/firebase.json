@@ -7,12 +7,7 @@
       "**/.*",
       "**/node_modules/**"
     ],
-    "rewrites": [
-      {
-        "source": "**",
-        "destination": "/index.html"
-      }
-    ],
+    "trailingSlash": false,
     "headers": [
       {
         "source": "**/*.@(xml|txt|json)",

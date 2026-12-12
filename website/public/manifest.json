@@ -15,13 +15,9 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["health", "productivity", "lifestyle"],
-  "screenshots": [
-    {
-      "src": "/assets/eyebreak.png",
-      "sizes": "1920x1080",
-      "type": "image/png",
-      "label": "EyeBreak main interface"
-    }
+  "categories": [
+    "health",
+    "productivity",
+    "lifestyle"
   ]
 }

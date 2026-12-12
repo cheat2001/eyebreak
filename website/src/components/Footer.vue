@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { config } from '../config'
 
 const currentYear = new Date().getFullYear()
-const router = useRouter()
 const showDonateModal = ref(false)
 const showKHQRModal = ref(false)
 
@@ -38,18 +37,6 @@ const docs: Link[] = [
   { text: 'Water Reminder Guide', href: `${config.github.url}/blob/main/docs/WATER_REMINDER_FEATURE.md`, external: true },
   { text: 'Release Notes', route: '/releases' }
 ]
-
-const handleLinkClick = (link: Link) => {
-  if (link.route) {
-    router.push(link.route)
-  } else if (link.href && !link.external) {
-    // Internal anchor link
-    const element = document.querySelector(link.href)
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' })
-    }
-  }
-}
 
 const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -103,13 +90,13 @@ const scrollToTop = () => {
               >
                 {{ link.text }}
               </a>
-              <button
-                v-else
-                @click="handleLinkClick(link)"
+              <RouterLink
+                v-else-if="link.route"
+                :to="link.route"
                 class="footer-link text-left"
               >
                 {{ link.text }}
-              </button>
+              </RouterLink>
             </li>
           </ul>
         </div>
@@ -127,13 +114,13 @@ const scrollToTop = () => {
               >
                 {{ link.text }}
               </a>
-              <button
-                v-else
-                @click="handleLinkClick(link)"
+              <RouterLink
+                v-else-if="link.route"
+                :to="link.route"
                 class="footer-link text-left"
               >
                 {{ link.text }}
-              </button>
+              </RouterLink>
             </li>
           </ul>
         </div>
@@ -151,13 +138,13 @@ const scrollToTop = () => {
               >
                 {{ link.text }}
               </a>
-              <button
-                v-else
-                @click="handleLinkClick(link)"
+              <RouterLink
+                v-else-if="link.route"
+                :to="link.route"
                 class="footer-link text-left"
               >
                 {{ link.text }}
-              </button>
+              </RouterLink>
             </li>
           </ul>
         </div>
@@ -341,12 +328,12 @@ const scrollToTop = () => {
         </div>
 
         <div class="flex items-center gap-6 text-sm text-slate-400">
-          <button
-            @click="router.push('/privacy')"
+          <RouterLink
+            to="/privacy"
             class="hover:text-white transition-colors"
           >
             Privacy Policy
-          </button>
+          </RouterLink>
           <span class="text-slate-700">/</span>
           <a
             :href="`${config.github.url}/blob/main/LICENSE`"
