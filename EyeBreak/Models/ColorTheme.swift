@@ -296,3 +296,89 @@ extension ColorTheme {
         )
     }
 }
+
+// MARK: - Built-in Themes
+
+/// A ready-made theme that can be applied with one click.
+struct BuiltInTheme: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let theme: ColorTheme
+
+    private init(id: String, name: String, background: String, accent: String) {
+        self.id = id
+        self.name = name
+        // Stored as a custom theme, so everything that already renders and
+        // persists custom themes handles these without special cases.
+        self.theme = ColorTheme(
+            themeType: .custom,
+            backgroundColorHex: background,
+            backgroundOpacity: 0.78,
+            textColorHex: "#FFFFFF",
+            textOpacity: 0.96,
+            secondaryTextColorHex: "#FFFFFF",
+            secondaryTextOpacity: 0.76,
+            accentColorHex: accent,
+            accentOpacity: 0.9,
+            glassBlurRadius: 1.0,
+            glassHighlightOpacity: 0.25
+        )
+    }
+
+    static let all: [BuiltInTheme] = [
+        BuiltInTheme(id: "ocean", name: "Ocean", background: "#1F6FB2", accent: "#6FCBF2"),
+        BuiltInTheme(id: "forest", name: "Forest", background: "#1E7A4C", accent: "#7FDCA4"),
+        BuiltInTheme(id: "sunset", name: "Sunset", background: "#C2543A", accent: "#F7B267"),
+        BuiltInTheme(id: "lavender", name: "Lavender", background: "#6A4BB5", accent: "#C3B1F7"),
+        BuiltInTheme(id: "rose", name: "Rose", background: "#B33A6B", accent: "#F7B2CB"),
+        BuiltInTheme(id: "sand", name: "Sand", background: "#8A6A45", accent: "#EDD09C"),
+        BuiltInTheme(id: "midnight", name: "Midnight", background: "#1B2440", accent: "#8AA6FF"),
+        BuiltInTheme(id: "graphite", name: "Graphite", background: "#2B2F36", accent: "#B4BECC")
+    ]
+
+    static func named(_ id: String) -> BuiltInTheme? {
+        all.first { $0.id == id }
+    }
+}
+
+/// The places a theme is shown.
+enum ThemeSurface: String, CaseIterable, Identifiable {
+    case breakOverlay
+    case ambient
+    case water
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .breakOverlay: return "Break Screen"
+        case .ambient:      return "Ambient Reminders"
+        case .water:        return "Water Reminders"
+        }
+    }
+}
+
+/// What the user picked for a surface.
+enum ThemeChoice: Hashable {
+    case standard
+    case random
+    case builtIn(String)
+    case custom
+}
+
+/// Light or dark windows, or whatever macOS is set to.
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "Match System"
+        case .light:  return "Light"
+        case .dark:   return "Dark"
+        }
+    }
+}

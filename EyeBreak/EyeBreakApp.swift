@@ -65,6 +65,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Prevent automatic termination
         NSApp.disableRelaunchOnLogin()
+
+        // Light, dark or match the system, as chosen in Settings > Appearance.
+        AppSettings.shared.applyAppAppearance()
+
+        // The countdown pill shown just before each break.
+        PreBreakHUDController.shared.start()
         
         // CRITICAL: Create status bar FIRST, while still in default mode
         statusBar = StatusBarController()
@@ -130,6 +136,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupGlobalKeyboardShortcuts() {
         // Monitor for Command+Shift+B (Take Break Now)
         let breakNowMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
+            // Shortcuts can be switched off in Settings for people whose other
+            // apps already use these key combinations.
+            guard AppSettings.shared.globalShortcutsEnabled else { return }
+
             // Check for Command+Shift+B
             if event.modifierFlags.contains([.command, .shift]) && event.charactersIgnoringModifiers == "b" {
                 DispatchQueue.main.async {
@@ -174,6 +184,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // Also add local monitor for when app is focused
         let localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard AppSettings.shared.globalShortcutsEnabled else { return event }
+
             // Check for Command+Shift+B
             if event.modifierFlags.contains([.command, .shift]) && event.charactersIgnoringModifiers == "b" {
                 DispatchQueue.main.async {

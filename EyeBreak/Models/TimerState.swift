@@ -61,20 +61,102 @@ enum PauseReason: String, CaseIterable {
     case screenLocked
     case screenSaver
     case meeting
+    case schedule
 
     /// Whether the user should be able to override this by pressing Resume.
     /// Automatic reasons re-assert themselves on the next poll, so only a
     /// manual pause is meaningfully user-clearable.
     var isUserClearable: Bool { self == .manual }
 
-    var displayText: String {
+    /// Short explanation shown next to "Paused" in the menu and settings.
+    var detail: String {
         switch self {
-        case .manual:       return "Paused"
-        case .idle:         return "Paused - you're away"
-        case .systemSleep:  return "Paused - Mac was asleep"
-        case .screenLocked: return "Paused - screen locked"
-        case .screenSaver:  return "Paused - screen saver"
-        case .meeting:      return "Paused - you're in a meeting"
+        case .manual:       return "by you"
+        case .idle:         return "you're away"
+        case .systemSleep:  return "Mac was asleep"
+        case .screenLocked: return "screen locked"
+        case .screenSaver:  return "screen saver"
+        case .meeting:      return "in a meeting"
+        case .schedule:     return "outside work hours"
+        }
+    }
+
+    var displayText: String {
+        self == .manual ? "Paused" : "Paused - \(detail)"
+    }
+
+    var icon: String {
+        switch self {
+        case .manual:       return "pause.circle.fill"
+        case .idle:         return "figure.walk"
+        case .systemSleep:  return "moon.zzz.fill"
+        case .screenLocked: return "lock.fill"
+        case .screenSaver:  return "sparkles.tv.fill"
+        case .meeting:      return "video.fill"
+        case .schedule:     return "calendar.badge.clock"
+        }
+    }
+}
+
+/// How long a manual pause lasts. A pause with an end is the difference
+/// between "pause for this meeting" and discovering at 5pm that reminders have
+/// been off since the morning.
+enum PauseDuration: CaseIterable, Identifiable {
+    case minutes15
+    case minutes30
+    case hour1
+    case hours2
+    case untilTomorrow
+    case indefinitely
+
+    var id: String { title }
+
+    var title: String {
+        switch self {
+        case .minutes15:     return "15 Minutes"
+        case .minutes30:     return "30 Minutes"
+        case .hour1:         return "1 Hour"
+        case .hours2:        return "2 Hours"
+        case .untilTomorrow: return "Until Tomorrow"
+        case .indefinitely:  return "Until I Resume"
+        }
+    }
+
+    /// When the pause should lift, or nil for "until I resume".
+    func endDate(from now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        switch self {
+        case .minutes15:     return now.addingTimeInterval(15 * 60)
+        case .minutes30:     return now.addingTimeInterval(30 * 60)
+        case .hour1:         return now.addingTimeInterval(60 * 60)
+        case .hours2:        return now.addingTimeInterval(2 * 60 * 60)
+        case .untilTomorrow:
+            let startOfToday = calendar.startOfDay(for: now)
+            return calendar.date(byAdding: .day, value: 1, to: startOfToday)
+        case .indefinitely:  return nil
+        }
+    }
+}
+
+/// Which displays the full-screen break overlay covers.
+enum OverlayDisplayMode: String, CaseIterable, Identifiable {
+    case allDisplays
+    case activeDisplay
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .allDisplays:   return "All Displays"
+        case .activeDisplay: return "Active Display Only"
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .allDisplays:
+            return "Every connected display is covered, so there is nowhere else to keep looking."
+        case .activeDisplay:
+            return "Only the display your pointer is on is covered. Other displays stay visible."
         }
     }
 }

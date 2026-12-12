@@ -12,11 +12,14 @@ struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @Environment(\.openWindow) var openWindow
 
-    @State private var selectedTab: Tab = .general
+    /// Remembered between launches, so Settings reopens where it was left.
+    @AppStorage("settingsSelectedTab") private var selectedTab: Tab = .general
 
     enum Tab: String, CaseIterable {
         case general = "General"
         case breaks = "Breaks"
+        case reminders = "Reminders"
+        case appearance = "Appearance"
         case statistics = "Statistics"
         case about = "About"
 
@@ -24,6 +27,8 @@ struct SettingsView: View {
             switch self {
             case .general: return "gearshape.fill"
             case .breaks: return "timer"
+            case .reminders: return "bell.badge.fill"
+            case .appearance: return "paintpalette.fill"
             case .statistics: return "chart.bar.fill"
             case .about: return "info.circle.fill"
             }
@@ -33,6 +38,8 @@ struct SettingsView: View {
             switch self {
             case .general: return .gray
             case .breaks: return .blue
+            case .reminders: return .orange
+            case .appearance: return .pink
             case .statistics: return .green
             case .about: return .purple
             }
@@ -42,25 +49,10 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(Tab.allCases, id: \.self, selection: $selectedTab) { tab in
-                HStack(spacing: 10) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(selectedTab == tab ? tab.color.opacity(0.15) : Color.clear)
-                            .frame(width: 28, height: 28)
-
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(selectedTab == tab ? tab.color : .secondary)
-                    }
-
-                    Text(tab.rawValue)
-                        .font(.system(size: 13, weight: selectedTab == tab ? .semibold : .regular))
-                        .foregroundColor(selectedTab == tab ? .primary : .secondary)
-                }
-                .padding(.vertical, 4)
-                .tag(tab)
+                Label(tab.rawValue, systemImage: tab.icon)
+                    .tag(tab)
             }
-            .navigationSplitViewColumnWidth(160)
+            .navigationSplitViewColumnWidth(170)
             .listStyle(.sidebar)
         } detail: {
             VStack(spacing: 0) {
@@ -78,6 +70,10 @@ struct SettingsView: View {
                         GeneralSettingsView()
                     case .breaks:
                         BreakSettingsView()
+                    case .reminders:
+                        RemindersSettingsView()
+                    case .appearance:
+                        AppearanceSettingsView()
                     case .statistics:
                         StatsView()
                     case .about:
@@ -96,297 +92,108 @@ struct SettingsView: View {
 
 // MARK: - Unified Countdown Display Component
 
+/// The three timers at a glance, as ordinary rows of the General form.
 struct UnifiedCountdownCard: View {
     @EnvironmentObject var timerManager: BreakTimerManager
     @EnvironmentObject var settings: AppSettings
     @ObservedObject var ambientManager = AmbientReminderManager.shared
     @ObservedObject var waterManager = WaterReminderManager.shared
-    @State private var pulseAnimation = false
-    @State private var currentTime = Date()
-    
-    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    
+
     var body: some View {
-        VStack(spacing: 20) {
-            // Header with icon
-            HStack {
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.blue.opacity(0.3), Color.cyan.opacity(0.2)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 40, height: 40)
-                    
-                    Image(systemName: "clock.badge.checkmark")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [.blue, .cyan],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .symbolEffect(.pulse.byLayer, options: .repeating)
-                }
-                
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Active Timers")
-                        .font(.headline)
-                        .fontWeight(.semibold)
-                    Text("All your health reminders at a glance")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                
-                Spacer()
-            }
-            .padding(.bottom, 8)
-            
-            VStack(spacing: 12) {
-                // Eye Break Timer
-                CountdownRow(
-                    icon: "eye.fill",
-                    title: "Next Eye Break",
-                    color: .blue,
-                    countdown: eyeBreakCountdown,
-                    isActive: eyeBreakIsActive,
-                    status: eyeBreakStatus
-                )
-                
-                Divider()
-                    .padding(.horizontal, 8)
-                
-                // Ambient Reminder Timer
-                CountdownRow(
-                    icon: "sparkles",
-                    title: "Ambient Reminder",
-                    color: .orange,
-                    countdown: ambientCountdown,
-                    isActive: ambientManager.isEnabled,
-                    status: ambientStatus
-                )
-                
-                Divider()
-                    .padding(.horizontal, 8)
-                
-                // Water Reminder Timer
-                CountdownRow(
-                    icon: "drop.fill",
-                    title: "Water Reminder",
-                    color: .cyan,
-                    countdown: waterCountdown,
-                    isActive: waterManager.isEnabled,
-                    status: waterStatus
-                )
-            }
-        }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(NSColor.controlBackgroundColor))
-                .shadow(color: .black.opacity(0.05), radius: 10, x: 0, y: 4)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(
-                            LinearGradient(
-                                colors: [Color.blue.opacity(0.2), Color.cyan.opacity(0.1)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1
-                        )
-                )
-        )
-        .onReceive(timer) { _ in
-            currentTime = Date()
+        Group {
+            TimerSummaryRow(
+                icon: "eye",
+                title: "Eye Break",
+                status: eyeBreakStatus,
+                countdown: timerManager.state.isActive ? eyeBreakCountdown : nil
+            )
+            TimerSummaryRow(
+                icon: "sparkles",
+                title: "Ambient Reminder",
+                status: reminderStatus(isEnabled: ambientManager.isEnabled, isLocked: ambientManager.isPausedDueToScreenLock),
+                countdown: ambientManager.isEnabled ? formatTime(ambientManager.secondsUntilNextReminder) : nil
+            )
+            TimerSummaryRow(
+                icon: "drop",
+                title: "Water Reminder",
+                status: reminderStatus(isEnabled: waterManager.isEnabled, isLocked: waterManager.isPausedDueToScreenLock),
+                countdown: waterManager.isEnabled ? formatTime(waterManager.secondsUntilNextReminder) : nil
+            )
         }
     }
-    
-    // MARK: - Eye Break Computed Properties
-    
-    private var eyeBreakIsActive: Bool {
-        timerManager.state != .idle
-    }
-    
+
     private var eyeBreakStatus: String {
         switch timerManager.state {
         case .idle:
-            return "Not started"
+            return "Off"
         case .working:
-            return "Working"
+            return "Counting down to your next break"
         case .preBreak:
-            return "Break soon"
+            return "Break starting soon"
         case .breaking:
-            return "On break"
+            return "On a break"
         case .paused:
-            return "Paused"
+            return timerManager.primaryPauseReason?.displayText ?? "Paused"
         }
     }
-    
+
     private var eyeBreakCountdown: String {
         switch timerManager.state {
-        case .idle:
-            return "--:--"
         case .working(let seconds), .preBreak(let seconds), .breaking(let seconds):
             return formatTime(seconds)
-        case .paused(_, let seconds):
-            return formatTime(seconds)
-        }
-    }
-    
-    // MARK: - Ambient Reminder Computed Properties
-    
-    private var ambientStatus: String {
-        if !ambientManager.isEnabled {
-            return "Disabled"
-        } else if ambientManager.isPausedDueToScreenLock {
-            return "Paused (Screen locked)"
-        } else if settings.smartScheduleEnabled && !settings.shouldShowBreaksNow {
-            return "Paused (Outside work hours)"
-        } else {
-            return "Active"
-        }
-    }
-    
-    private var ambientCountdown: String {
-        if !ambientManager.isEnabled {
+        case .idle, .paused:
             return "--:--"
         }
-        // Use actual countdown from manager
-        return formatTime(ambientManager.secondsUntilNextReminder)
     }
-    
-    // MARK: - Water Reminder Computed Properties
-    
-    private var waterStatus: String {
-        if !waterManager.isEnabled {
-            return "Disabled"
-        } else if waterManager.isPausedDueToScreenLock {
-            return "Paused (Screen locked)"
+
+    private func reminderStatus(isEnabled: Bool, isLocked: Bool) -> String {
+        if !isEnabled {
+            return "Off"
+        } else if isLocked {
+            return "Paused - screen locked"
         } else if settings.smartScheduleEnabled && !settings.shouldShowBreaksNow {
-            return "Paused (Outside work hours)"
+            return "Paused - outside work hours"
         } else {
-            return "Active"
+            return "On"
         }
     }
-    
-    private var waterCountdown: String {
-        if !waterManager.isEnabled {
-            return "--:--"
-        }
-        // Use actual countdown from manager
-        return formatTime(waterManager.secondsUntilNextReminder)
-    }
-    
-    // MARK: - Helper Methods
-    
+
     private func formatTime(_ totalSeconds: Int) -> String {
-        let minutes = totalSeconds / 60
-        let seconds = totalSeconds % 60
-        return String(format: "%d:%02d", minutes, seconds)
+        String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
     }
 }
 
-// MARK: - Countdown Row Component
-
-struct CountdownRow: View {
+/// One timer: what it is, what it is doing, and how long is left.
+struct TimerSummaryRow: View {
     let icon: String
     let title: String
-    let color: Color
-    let countdown: String
-    let isActive: Bool
     let status: String
-    
+    /// Time remaining, or nil when the timer is not running.
+    let countdown: String?
+
     var body: some View {
-        HStack(spacing: 16) {
-            // Icon with status indicator
-            ZStack(alignment: .bottomTrailing) {
-                ZStack {
-                    Circle()
-                        .fill(color.opacity(0.15))
-                        .frame(width: 48, height: 48)
-                    
-                    Image(systemName: icon)
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundColor(color)
-                        .symbolRenderingMode(.hierarchical)
-                }
-                
-                // Status dot
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 12, height: 12)
-                    .overlay(
-                        Circle()
-                            .stroke(Color(NSColor.controlBackgroundColor), lineWidth: 2)
-                    )
-                    .offset(x: 2, y: 2)
-            }
-            
-            // Title and status
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(countdown == nil ? Color.secondary : Color.accentColor)
+                .frame(width: 22)
+
+            VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.primary)
-                
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(statusColor)
-                        .frame(width: 6, height: 6)
-                    
-                    Text(status)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            
+
             Spacer()
-            
-            // Countdown display
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(countdown)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: isActive ? [color, color.opacity(0.7)] : [Color.secondary.opacity(0.5), Color.secondary.opacity(0.3)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                
-                if isActive {
-                    Text("remaining")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                } else {
-                    Text("interval")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
-            }
+
+            Text(countdown ?? "--:--")
+                .font(.system(.body, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(countdown == nil ? .tertiary : .primary)
+                .contentTransition(.numericText())
         }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isActive ? color.opacity(0.05) : Color.clear)
-        )
-    }
-    
-    private var statusColor: Color {
-        if !isActive {
-            return .gray
-        } else if status.contains("Paused") {
-            return .orange
-        } else {
-            return .green
-        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -398,14 +205,11 @@ struct GeneralSettingsView: View {
     
     var body: some View {
         Form {
-            // Unified Countdown Display at the top
             Section {
                 UnifiedCountdownCard()
             } header: {
-                Text("")
+                SectionHeaderView(title: "Timers", icon: "timer", color: .blue)
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
             
             Section {
                 Toggle("Launch at Login", isOn: Binding(
@@ -421,11 +225,22 @@ struct GeneralSettingsView: View {
                     .help("Automatically start the break timer when the app launches")
                 
                 Toggle("Enable Sound Effects", isOn: $settings.soundEnabled)
-                
-                Toggle("Idle Detection", isOn: $settings.idleDetectionEnabled)
+
+                Toggle("Show Countdown in Menu Bar", isOn: $settings.showMenuBarCountdown)
+                    .help("Show the time until the next break beside the menu bar icon")
+
+                Toggle("Global Keyboard Shortcuts", isOn: $settings.globalShortcutsEnabled)
+                    .help("Turn off if combinations like \u{2318}\u{21E7}S or \u{2318}\u{21E7}W clash with shortcuts in your other apps")
+            } header: {
+                SectionHeaderView(title: "General", icon: "gearshape.fill", color: .gray)
+            }
+
+            Section {
+                Toggle("Pause When I'm Away", isOn: $settings.idleDetectionEnabled)
+                    .help("Pause the timer after a period without keyboard or mouse activity")
 
                 if settings.idleDetectionEnabled {
-                    Picker("Idle Threshold", selection: $settings.idleThresholdMinutes) {
+                    Picker("Away After", selection: $settings.idleThresholdMinutes) {
                         Text("3 minutes").tag(3)
                         Text("5 minutes").tag(5)
                         Text("10 minutes").tag(10)
@@ -433,20 +248,20 @@ struct GeneralSettingsView: View {
                     }
                 }
 
-                Divider()
+                Toggle("Count Locked-Screen Time as a Break", isOn: $settings.countAwayAsBreak)
+                    .help("If your screen was locked or asleep for at least a break's length, the timer starts fresh when you return instead of interrupting you straight away")
 
                 Toggle("Pause During Meetings", isOn: $settings.pauseDuringMeetings)
-                    .onChange(of: settings.pauseDuringMeetings) { _ in
+                    .onChange(of: settings.pauseDuringMeetings) { _, _ in
                         BreakTimerManager.shared.syncMeetingDetection()
                     }
 
                 if settings.pauseDuringMeetings {
-                    Picker("When to pause", selection: $settings.meetingPauseMode) {
+                    Picker("When to Pause", selection: $settings.meetingPauseMode) {
                         ForEach(MeetingPauseMode.allCases) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
-                    .pickerStyle(.radioGroup)
 
                     Text(settings.meetingPauseMode.explanation)
                         .font(.system(size: 11))
@@ -454,7 +269,9 @@ struct GeneralSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
-                SectionHeaderView(title: "General", icon: "gearshape.fill", color: .gray)
+                SectionHeaderView(title: "Smart Pause", icon: "pause.circle.fill", color: .orange)
+            } footer: {
+                Text("EyeBreak also pauses by itself while your Mac is asleep or the screen is locked. To pause by hand, use Pause For in the menu bar.")
             }
 
             Section {
@@ -560,41 +377,52 @@ struct BreakSettingsView: View {
 
             // MARK: - Break Style Section
             Section {
-                VStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
                     ForEach(BreakStyle.allCases) { style in
                         BreakStyleOptionCard(
                             style: style,
                             isSelected: settings.breakStyle == style
                         ) {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            withAnimation(.easeInOut(duration: 0.15)) {
                                 settings.breakStyle = style
                             }
                         }
                     }
+                }
+                .padding(.vertical, 6)
 
-                    Button(action: previewBreakStyle) {
-                        HStack {
-                            Image(systemName: "play.circle.fill")
-                            Text("Preview Break Style")
-                                .fontWeight(.semibold)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(
-                            LinearGradient(
-                                colors: [.purple, .purple.opacity(0.8)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .foregroundColor(.white)
-                        .cornerRadius(12)
-                        .shadow(color: .purple.opacity(0.3), radius: 8, x: 0, y: 4)
-                    }
-                    .buttonStyle(ProfessionalButtonStyle(color: .purple))
+                LabeledContent {
+                    Button("Preview", action: previewBreakStyle)
+                        .help("Show this break style for five seconds")
+                } label: {
+                    Text(settings.breakStyle.rawValue)
+                    Text(settings.breakStyle.description)
                 }
             } header: {
                 SectionHeaderView(title: "Break Style", icon: "sparkles.rectangle.stack.fill", color: .purple)
+            }
+
+            // MARK: - Behaviour Section
+            Section {
+                if settings.breakStyle != .notificationOnly {
+                    Picker("Cover", selection: $settings.overlayDisplayMode) {
+                        ForEach(OverlayDisplayMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                }
+
+                Toggle("Heads-Up Before a Break", isOn: $settings.preBreakHeadsUpEnabled)
+                    .help("Show a small countdown under the menu bar for the last seconds before a break, with Start Now and Postpone")
+
+                Toggle("Allow Skipping Breaks", isOn: $settings.allowSkippingBreaks)
+                    .help("When off, a break cannot be skipped or postponed. Pressing Esc three times still ends it in an emergency.")
+            } header: {
+                SectionHeaderView(title: "During a Break", icon: "display.2", color: .indigo)
+            } footer: {
+                Text(settings.allowSkippingBreaks
+                     ? "Breaks can be skipped with Esc or a click, or postponed for a few minutes."
+                     : "Breaks run to the end. Pressing Esc three times still ends one in an emergency.")
             }
 
             // MARK: - Eye Exercise Section
@@ -635,618 +463,6 @@ struct BreakSettingsView: View {
                 SectionHeaderView(title: "Eye Exercise", icon: "eye.circle.fill", color: .cyan)
             }
 
-            // MARK: - Ambient Reminders Section
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    // Enhanced toggle with icon
-                    HStack {
-                        ZStack {
-                            Circle()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color.orange.opacity(0.3), Color.yellow.opacity(0.2)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                                .frame(width: 36, height: 36)
-                            
-                            Image(systemName: "sparkles")
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [.orange, .yellow],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                        }
-                        
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Enable Ambient Reminders")
-                                .font(.headline)
-                            Text("Cute periodic reminders while you work")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        
-                        Spacer()
-                        
-                        Toggle("", isOn: Binding(
-                            get: { settings.ambientRemindersEnabled },
-                            set: { newValue in
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    settings.ambientRemindersEnabled = newValue
-                                }
-                                if newValue {
-                                    AmbientReminderManager.shared.startAmbientReminders()
-                                } else {
-                                    AmbientReminderManager.shared.stopAmbientReminders()
-                                }
-                            }
-                        ))
-                        .toggleStyle(.switch)
-                    }
-                    .padding(12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(settings.ambientRemindersEnabled ? Color.orange.opacity(0.08) : Color.secondary.opacity(0.05))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(
-                                        settings.ambientRemindersEnabled ? 
-                                            LinearGradient(
-                                                colors: [Color.orange.opacity(0.3), Color.yellow.opacity(0.2)],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            ) : 
-                                            LinearGradient(colors: [Color.clear], startPoint: .top, endPoint: .bottom),
-                                        lineWidth: 1
-                                    )
-                            )
-                    )
-                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: settings.ambientRemindersEnabled)
-                }
-                
-                if settings.ambientRemindersEnabled {
-                    VStack(alignment: .leading, spacing: 16) {
-                        // Enhanced interval slider
-                        EnhancedSliderCard(
-                            title: "Reminder Interval",
-                            value: settings.ambientReminderIntervalMinutes,
-                            unit: "min",
-                            icon: "clock.fill",
-                            color: .blue,
-                            range: 1...15
-                        ) { newValue in
-                            settings.ambientReminderIntervalMinutes = Int(newValue)
-                        }
-                        
-                        // Enhanced duration slider
-                        EnhancedSliderCard(
-                            title: "Display Duration",
-                            value: settings.ambientReminderDurationSeconds,
-                            unit: "sec",
-                            icon: "timer",
-                            color: .green,
-                            range: 3...15
-                        ) { newValue in
-                            settings.ambientReminderDurationSeconds = Int(newValue)
-                        }
-                        
-                        // Enhanced test button
-                        Button(action: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-                                AmbientReminderManager.shared.showAmbientReminder()
-                            }
-                        }) {
-                            HStack {
-                                Image(systemName: "sparkles")
-                                    .symbolEffect(.pulse)
-                                Text("Show Reminder Now")
-                                    .fontWeight(.semibold)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(
-                                LinearGradient(
-                                    colors: [.blue, .blue.opacity(0.8)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .foregroundColor(.white)
-                            .cornerRadius(12)
-                            .shadow(color: .blue.opacity(0.3), radius: 8, x: 0, y: 4)
-                        }
-                        .buttonStyle(.plain)
-                        
-                        HStack {
-                            Image(systemName: "keyboard")
-                                .foregroundColor(.secondary)
-                            Text("Press ⌘⇧R to test anytime")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 4)
-                        
-                        Divider()
-                        
-                        // Professional custom reminder section
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack {
-                                Image(systemName: "wand.and.stars")
-                                    .foregroundColor(.purple)
-                                Text("Customize Your Reminder")
-                                    .font(.headline)
-                                    .fontWeight(.semibold)
-                            }
-                            
-                            Toggle("Use Custom Reminder", isOn: $settings.useCustomReminder)
-                                .toggleStyle(.switch)
-                                .padding(.horizontal, 4)
-                            
-                            if settings.useCustomReminder {
-                                VStack(alignment: .leading, spacing: 16) {
-                                    // Professional SF Symbol picker
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        Label("Choose Icon", systemImage: "star.circle")
-                                            .font(.subheadline)
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.secondary)
-                                        
-                                        // Icon grid selector
-                                        CustomIconPickerView(selectedIcon: $settings.customReminderEmoji)
-                                    }
-                                    .padding(16)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .fill(Color.purple.opacity(0.06))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 12)
-                                                    .stroke(Color.purple.opacity(0.2), lineWidth: 1)
-                                            )
-                                    )
-                                    
-                                    // Custom message input - refined
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        Label("Reminder Message", systemImage: "text.bubble")
-                                            .font(.subheadline)
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.secondary)
-                                        
-                                        TextField("e.g., \"Take a deep breath\" or \"Look away\"", text: $settings.customReminderMessage)
-                                            .textFieldStyle(.roundedBorder)
-                                            .font(.system(size: 14))
-                                        
-                                        // Preview
-                                        if !settings.customReminderMessage.isEmpty {
-                                            HStack(spacing: 12) {
-                                                ZStack {
-                                                    Circle()
-                                                        .fill(Color.purple.opacity(0.15))
-                                                        .frame(width: 40, height: 40)
-                                                    
-                                                    Image(systemName: settings.customReminderEmoji.isEmpty ? "eye" : settings.customReminderEmoji)
-                                                        .font(.system(size: 20))
-                                                        .foregroundColor(.purple)
-                                                }
-                                                
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(settings.customReminderMessage)
-                                                        .font(.system(size: 13, weight: .semibold))
-                                                        .foregroundColor(.primary)
-                                                    Text("Preview")
-                                                        .font(.caption2)
-                                                        .foregroundColor(.secondary)
-                                                }
-                                                
-                                                Spacer()
-                                            }
-                                            .padding(12)
-                                            .background(Color.purple.opacity(0.08))
-                                            .cornerRadius(10)
-                                        }
-                                    }
-                                    .padding(16)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .fill(Color.purple.opacity(0.06))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 12)
-                                                    .stroke(Color.purple.opacity(0.2), lineWidth: 1)
-                                            )
-                                    )
-                                    
-                                }
-                            }
-                        }
-                    }
-                }
-            } header: {
-                SectionHeaderView(title: "Ambient Reminders", icon: "sparkles", color: .orange)
-            } footer: {
-                Text("Gentle reminders appear while you work to encourage blinking and looking away. They don't interrupt your workflow.")
-                    .font(.caption)
-            }
-            
-            // Water Reminder Section
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    // Water reminder toggle card
-                    HStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color.blue.opacity(0.2), Color.cyan.opacity(0.15)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                                .frame(width: 36, height: 36)
-                            
-                            Image(systemName: "drop.fill")
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [.blue, .cyan],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                        }
-                        
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Enable Water Reminders")
-                                .font(.headline)
-                            Text("Stay hydrated with gentle reminders")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        
-                        Spacer()
-                        
-                        Toggle("", isOn: Binding(
-                            get: { settings.waterReminderEnabled },
-                            set: { newValue in
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    settings.waterReminderEnabled = newValue
-                                }
-                                if newValue {
-                                    WaterReminderManager.shared.startWaterReminders()
-                                } else {
-                                    WaterReminderManager.shared.stopWaterReminders()
-                                }
-                            }
-                        ))
-                        .toggleStyle(.switch)
-                    }
-                    .padding(12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(settings.waterReminderEnabled ? Color.blue.opacity(0.08) : Color.secondary.opacity(0.05))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(
-                                        settings.waterReminderEnabled ? 
-                                            LinearGradient(
-                                                colors: [Color.blue.opacity(0.3), Color.cyan.opacity(0.2)],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            ) : 
-                                            LinearGradient(colors: [Color.clear], startPoint: .top, endPoint: .bottom),
-                                        lineWidth: 1
-                                    )
-                            )
-                    )
-                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: settings.waterReminderEnabled)
-                }
-                
-                if settings.waterReminderEnabled {
-                    VStack(alignment: .leading, spacing: 16) {
-                        // Reminder interval picker
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Image(systemName: "clock.fill")
-                                    .foregroundColor(.blue)
-                                Text("Reminder Interval")
-                                    .font(.subheadline)
-                                    .fontWeight(.medium)
-                            }
-                            
-                            Picker("Interval", selection: $settings.waterReminderInterval) {
-                                Text("30 minutes").tag(TimeInterval(1800))
-                                Text("45 minutes").tag(TimeInterval(2700))
-                                Text("1 hour").tag(TimeInterval(3600))
-                                Text("1.5 hours").tag(TimeInterval(5400))
-                                Text("2 hours").tag(TimeInterval(7200))
-                            }
-                            .pickerStyle(.segmented)
-                            .onChange(of: settings.waterReminderInterval) { _, _ in
-                                // Restart reminders with new interval
-                                if settings.waterReminderEnabled {
-                                    WaterReminderManager.shared.stopWaterReminders()
-                                    WaterReminderManager.shared.startWaterReminders()
-                                }
-                            }
-                        }
-                        .padding(16)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.blue.opacity(0.06))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Color.blue.opacity(0.2), lineWidth: 1)
-                                )
-                        )
-                        
-                        // Reminder style picker
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Image(systemName: "bell.badge.fill")
-                                    .foregroundColor(.cyan)
-                                Text("Reminder Style")
-                                    .font(.subheadline)
-                                    .fontWeight(.medium)
-                            }
-                            
-                            Picker("Style", selection: $settings.waterReminderStyle) {
-                                ForEach(WaterReminderStyle.allCases) { style in
-                                    Text(style.rawValue).tag(style)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            
-                            Text(settings.waterReminderStyle.description)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .padding(.top, 4)
-                        }
-                        .padding(16)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.cyan.opacity(0.06))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Color.cyan.opacity(0.2), lineWidth: 1)
-                                )
-                        )
-                        
-                        // Test button
-                        Button(action: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-                                WaterReminderManager.shared.showWaterReminderNow()
-                            }
-                        }) {
-                            HStack {
-                                Image(systemName: "drop.fill")
-                                    .symbolEffect(.pulse)
-                                Text("Show Water Reminder Now")
-                                    .fontWeight(.semibold)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(
-                                LinearGradient(
-                                    colors: [.blue, .cyan],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .foregroundColor(.white)
-                            .cornerRadius(12)
-                            .shadow(color: .blue.opacity(0.3), radius: 8, x: 0, y: 4)
-                        }
-                        .buttonStyle(.plain)
-                        
-                        HStack {
-                            Image(systemName: "keyboard")
-                                .foregroundColor(.secondary)
-                            Text("Press ⌘⇧W to test anytime")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 4)
-                        
-                        Divider()
-                        
-                        // Custom water reminder section
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack {
-                                Image(systemName: "wand.and.stars")
-                                    .foregroundColor(.blue)
-                                Text("Customize Your Water Reminder")
-                                    .font(.headline)
-                                    .fontWeight(.semibold)
-                            }
-                            
-                            Toggle("Use Custom Reminder", isOn: $settings.useCustomWaterReminder)
-                                .toggleStyle(.switch)
-                                .padding(.horizontal, 4)
-                            
-                            if settings.useCustomWaterReminder {
-                                VStack(alignment: .leading, spacing: 16) {
-                                    // SF Symbol picker for water reminder
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        Label("Choose Icon", systemImage: "star.circle")
-                                            .font(.subheadline)
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.secondary)
-                                        
-                                        // Icon grid selector - water-related icons
-                                        CustomWaterIconPickerView(selectedIcon: $settings.customWaterReminderIcon)
-                                    }
-                                    .padding(16)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .fill(Color.blue.opacity(0.06))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 12)
-                                                    .stroke(Color.blue.opacity(0.2), lineWidth: 1)
-                                            )
-                                    )
-                                    
-                                    // Custom message input
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        Label("Reminder Message", systemImage: "text.bubble")
-                                            .font(.subheadline)
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.secondary)
-                                        
-                                        TextField("e.g., \"Time to hydrate\" or \"Drink water\"", text: $settings.customWaterReminderMessage)
-                                            .textFieldStyle(.roundedBorder)
-                                            .font(.system(size: 14))
-                                        
-                                        // Preview
-                                        if !settings.customWaterReminderMessage.isEmpty {
-                                            HStack(spacing: 12) {
-                                                ZStack {
-                                                    Circle()
-                                                        .fill(Color.blue.opacity(0.15))
-                                                        .frame(width: 40, height: 40)
-                                                    
-                                                    Image(systemName: settings.customWaterReminderIcon.isEmpty ? "drop.fill" : settings.customWaterReminderIcon)
-                                                        .font(.system(size: 18))
-                                                        .foregroundColor(.blue)
-                                                        .symbolRenderingMode(.hierarchical)
-                                                }
-                                                
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(settings.customWaterReminderMessage)
-                                                        .font(.system(size: 13, weight: .semibold))
-                                                        .foregroundColor(.primary)
-                                                    Text("Preview")
-                                                        .font(.caption2)
-                                                        .foregroundColor(.secondary)
-                                                }
-                                                
-                                                Spacer()
-                                            }
-                                            .padding(12)
-                                            .background(Color.blue.opacity(0.08))
-                                            .cornerRadius(10)
-                                        }
-                                    }
-                                    .padding(16)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .fill(Color.blue.opacity(0.06))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 12)
-                                                    .stroke(Color.blue.opacity(0.2), lineWidth: 1)
-                                            )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } header: {
-                SectionHeaderView(title: "Water Reminders", icon: "drop.fill", color: .blue)
-            } footer: {
-                Text("Stay hydrated for better focus and health. Reminders appear at your chosen interval.")
-                    .font(.caption)
-            }
-            
-            // Color Theme Settings Section
-            Section {
-                VStack(spacing: 20) {
-                    // Ambient Reminder Theme
-                    ThemeSettingsCard(
-                        title: "Ambient Reminder Theme",
-                        icon: "sparkles",
-                        selectedThemeType: Binding(
-                            get: { settings.ambientReminderThemeType },
-                            set: { settings.ambientReminderThemeType = $0 }
-                        ),
-                        customTheme: Binding(
-                            get: { settings.ambientReminderTheme },
-                            set: { settings.ambientReminderTheme = $0 }
-                        ),
-                        onThemeChange: {
-                            settings.objectWillChange.send()
-                        }
-                    )
-                    
-                    Divider()
-                    
-                    // Break Overlay Theme
-                    ThemeSettingsCard(
-                        title: "Break Overlay Theme",
-                        icon: "moon.stars.fill",
-                        selectedThemeType: Binding(
-                            get: { settings.breakOverlayThemeType },
-                            set: { settings.breakOverlayThemeType = $0 }
-                        ),
-                        customTheme: Binding(
-                            get: { settings.breakOverlayTheme },
-                            set: { settings.breakOverlayTheme = $0 }
-                        ),
-                        onThemeChange: {
-                            settings.objectWillChange.send()
-                        }
-                    )
-                    
-                    Divider()
-                    
-                    // Water Reminder Theme - always show now since all styles support themes
-                    ThemeSettingsCard(
-                        title: "Water Reminder Theme",
-                        icon: "drop.fill",
-                        selectedThemeType: Binding(
-                            get: { settings.waterReminderThemeType },
-                            set: { settings.waterReminderThemeType = $0 }
-                        ),
-                        customTheme: Binding(
-                            get: { settings.waterReminderTheme },
-                            set: { settings.waterReminderTheme = $0 }
-                        ),
-                        onThemeChange: {
-                            settings.objectWillChange.send()
-                        }
-                    )
-                    
-                    // Quick presets for custom themes
-                    if settings.ambientReminderThemeType == .custom || 
-                       settings.breakOverlayThemeType == .custom || 
-                       settings.waterReminderThemeType == .custom {
-                        QuickPresetsView(
-                            customTheme: Binding(
-                                get: {
-                                    // Use whichever is custom, prioritize in order
-                                    if settings.ambientReminderThemeType == .custom {
-                                        return settings.ambientReminderTheme
-                                    } else if settings.breakOverlayThemeType == .custom {
-                                        return settings.breakOverlayTheme
-                                    } else {
-                                        return settings.waterReminderTheme
-                                    }
-                                },
-                                set: { newTheme in
-                                    // Apply to whichever is custom
-                                    if settings.ambientReminderThemeType == .custom {
-                                        settings.ambientReminderTheme = newTheme
-                                    }
-                                    if settings.breakOverlayThemeType == .custom {
-                                        settings.breakOverlayTheme = newTheme
-                                    }
-                                    if settings.waterReminderThemeType == .custom {
-                                        settings.waterReminderTheme = newTheme
-                                    }
-                                }
-                            ),
-                            onThemeChange: {
-                                settings.objectWillChange.send()
-                            }
-                        )
-                    }
-                }
-            } header: {
-                SectionHeaderView(title: "Color Themes", icon: "paintpalette.fill", color: .pink)
-            } footer: {
-                Text("Customize the appearance of ambient reminders, break overlays, and water reminders. Choose from preset themes or create your own custom color scheme.")
-                    .font(.caption)
-            }
-            
             Section {
                 Stepper(
                     "Daily Break Goal: \(settings.dailyBreakGoal)",
@@ -1273,11 +489,11 @@ struct BreakSettingsView: View {
             // Show 5-second preview of blur with proper cleanup
             ScreenBlurManager.shared.showBreakOverlay(
                 duration: 5,
-                style: .blur
-            ) {
+                style: .blur,
+                onSkip: {
                 // When user clicks skip, hide the overlay
                 ScreenBlurManager.shared.hideOverlay()
-            }
+            })
             
             // Auto-hide after 5 seconds
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
@@ -1301,11 +517,11 @@ struct BreakSettingsView: View {
             // Show 5-second preview of exercise with proper cleanup
             ScreenBlurManager.shared.showBreakOverlay(
                 duration: 5,
-                style: .exercise
-            ) {
+                style: .exercise,
+                onSkip: {
                 // When user clicks skip, hide the overlay
                 ScreenBlurManager.shared.hideOverlay()
-            }
+            })
             
             // Auto-hide after 5 seconds
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
@@ -1315,13 +531,314 @@ struct BreakSettingsView: View {
     }
 }
 
-// MARK: - Update Check Card
+// MARK: - Reminders Settings
 
-/// "Check for Updates" control shown in About.
-/// Sparkle handles the whole flow: one click downloads the new build, replaces
-/// EyeBreak in place, and relaunches it.
-struct UpdateCheckCard: View {
-    @ObservedObject var updateChecker: UpdateChecker
+/// Ambient and water reminders: the gentle nudges that run alongside breaks.
+struct RemindersSettingsView: View {
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        Form {
+            // MARK: - Ambient Reminders
+            Section {
+                Toggle(isOn: Binding(
+                    get: { settings.ambientRemindersEnabled },
+                    set: { newValue in
+                        settings.ambientRemindersEnabled = newValue
+                        if newValue {
+                            AmbientReminderManager.shared.startAmbientReminders()
+                        } else {
+                            AmbientReminderManager.shared.stopAmbientReminders()
+                        }
+                    }
+                )) {
+                    Text("Ambient Reminders")
+                    Text("A small nudge to blink or look away, without stopping your work")
+                }
+
+                if settings.ambientRemindersEnabled {
+                    EnhancedSliderCard(
+                        title: "Remind Every",
+                        value: settings.ambientReminderIntervalMinutes,
+                        unit: "min",
+                        icon: "clock",
+                        color: .orange,
+                        range: 1...15
+                    ) { newValue in
+                        settings.ambientReminderIntervalMinutes = Int(newValue)
+                    }
+
+                    EnhancedSliderCard(
+                        title: "Stay on Screen",
+                        value: settings.ambientReminderDurationSeconds,
+                        unit: "sec",
+                        icon: "timer",
+                        color: .orange,
+                        range: 3...15
+                    ) { newValue in
+                        settings.ambientReminderDurationSeconds = Int(newValue)
+                    }
+
+                    Toggle("Use My Own Reminder", isOn: $settings.useCustomReminder)
+
+                    if settings.useCustomReminder {
+                        LabeledContent("Icon") {
+                            CustomIconPickerView(selectedIcon: $settings.customReminderEmoji)
+                        }
+
+                        TextField("Message", text: $settings.customReminderMessage, prompt: Text("Take a deep breath"))
+                    }
+
+                    Button("Show a Reminder Now") {
+                        AmbientReminderManager.shared.showAmbientReminder()
+                    }
+                }
+            } header: {
+                SectionHeaderView(title: "Ambient", icon: "sparkles", color: .orange)
+            }
+
+            // MARK: - Water Reminders
+            Section {
+                Toggle(isOn: Binding(
+                    get: { settings.waterReminderEnabled },
+                    set: { newValue in
+                        settings.waterReminderEnabled = newValue
+                        if newValue {
+                            WaterReminderManager.shared.startWaterReminders()
+                        } else {
+                            WaterReminderManager.shared.stopWaterReminders()
+                        }
+                    }
+                )) {
+                    Text("Water Reminders")
+                    Text("Stay hydrated through long sessions")
+                }
+
+                if settings.waterReminderEnabled {
+                    Picker("Remind Every", selection: $settings.waterReminderInterval) {
+                        Text("30 minutes").tag(TimeInterval(1800))
+                        Text("45 minutes").tag(TimeInterval(2700))
+                        Text("1 hour").tag(TimeInterval(3600))
+                        Text("1.5 hours").tag(TimeInterval(5400))
+                        Text("2 hours").tag(TimeInterval(7200))
+                    }
+                    .onChange(of: settings.waterReminderInterval) { _, _ in
+                        // Restart so the new interval applies from now.
+                        if settings.waterReminderEnabled {
+                            WaterReminderManager.shared.stopWaterReminders()
+                            WaterReminderManager.shared.startWaterReminders()
+                        }
+                    }
+
+                    Picker("Show As", selection: $settings.waterReminderStyle) {
+                        ForEach(WaterReminderStyle.allCases) { style in
+                            Text(style.rawValue).tag(style)
+                        }
+                    }
+
+                    Toggle("Use My Own Reminder", isOn: $settings.useCustomWaterReminder)
+
+                    if settings.useCustomWaterReminder {
+                        LabeledContent("Icon") {
+                            CustomWaterIconPickerView(selectedIcon: $settings.customWaterReminderIcon)
+                        }
+
+                        TextField("Message", text: $settings.customWaterReminderMessage, prompt: Text("Time to hydrate"))
+                    }
+
+                    Button("Show a Water Reminder Now") {
+                        WaterReminderManager.shared.showWaterReminderNow()
+                    }
+                }
+            } header: {
+                SectionHeaderView(title: "Water", icon: "drop.fill", color: .blue)
+            } footer: {
+                if settings.waterReminderEnabled {
+                    Text(settings.waterReminderStyle.description)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .padding()
+    }
+}
+
+// MARK: - Appearance Settings
+
+/// Colour themes for reminders and the break overlay.
+struct AppearanceSettingsView: View {
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        Form {
+            // MARK: - Light / Dark
+            Section {
+                Picker("Appearance", selection: $settings.appAppearance) {
+                    ForEach(AppAppearance.allCases) { appearance in
+                        Text(appearance.title).tag(appearance)
+                    }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                SectionHeaderView(title: "Windows", icon: "circle.lefthalf.filled", color: .gray)
+            }
+
+            // MARK: - One theme for everything
+            Section {
+                ThemeGallery(selection: settings.sharedThemeChoice, includesCustom: false) { choice in
+                    for surface in ThemeSurface.allCases {
+                        settings.setThemeChoice(choice, for: surface)
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                SectionHeaderView(title: "Theme", icon: "paintpalette", color: .pink)
+            } footer: {
+                Text("Applies to the break screen and to ambient and water reminders. To give one of them its own look, or pick your own colours, use the sections below.")
+            }
+
+            // MARK: - Per-surface
+            ForEach(ThemeSurface.allCases) { surface in
+                Section {
+                    SurfaceThemeEditor(surface: surface)
+                } header: {
+                    SectionHeaderView(title: surface.title, icon: "square.on.square", color: .blue)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .padding()
+    }
+}
+
+/// Theme choice, preview and (for custom colours) the editor for one surface.
+struct SurfaceThemeEditor: View {
+    let surface: ThemeSurface
+    @EnvironmentObject var settings: AppSettings
+
+    var body: some View {
+        let choice = settings.themeChoice(for: surface)
+
+        ThemeGallery(selection: choice, includesCustom: true) { newChoice in
+            settings.setThemeChoice(newChoice, for: surface)
+        }
+        .padding(.vertical, 4)
+
+        ThemePreviewCard(theme: settings.theme(for: surface))
+
+        if choice == .custom {
+            CustomThemeEditor(
+                theme: Binding(
+                    get: { settings.theme(for: surface) },
+                    set: { settings.setCustomTheme($0, for: surface) }
+                ),
+                onThemeChange: { settings.objectWillChange.send() }
+            )
+        }
+    }
+}
+
+/// A grid of theme swatches: the standard look, random colours, the built-in
+/// themes and, optionally, the user's own colours.
+struct ThemeGallery: View {
+    /// nil when nothing should be shown as selected (surfaces differ).
+    let selection: ThemeChoice?
+    let includesCustom: Bool
+    let onSelect: (ThemeChoice) -> Void
+
+    private let columns = [GridItem(.adaptive(minimum: 76, maximum: 110), spacing: 10)]
+
+    var body: some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+            swatch(.standard, name: "Standard") {
+                ColorTheme.defaultTheme.backgroundGradient()
+            }
+
+            swatch(.random, name: "Random") {
+                ZStack {
+                    AngularGradient(
+                        colors: [.blue, .purple, .pink, .orange, .green, .blue],
+                        center: .center
+                    )
+                    .opacity(0.75)
+
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+            }
+
+            ForEach(BuiltInTheme.all) { builtIn in
+                swatch(.builtIn(builtIn.id), name: builtIn.name) {
+                    ZStack(alignment: .bottomTrailing) {
+                        builtIn.theme.backgroundGradient()
+
+                        Circle()
+                            .fill(builtIn.theme.accentColor)
+                            .frame(width: 10, height: 10)
+                            .padding(6)
+                    }
+                }
+            }
+
+            if includesCustom {
+                swatch(.custom, name: "Custom") {
+                    ZStack {
+                        Color.primary.opacity(0.08)
+
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func swatch<Fill: View>(_ choice: ThemeChoice, name: String, @ViewBuilder fill: () -> Fill) -> some View {
+        let isSelected = selection == choice
+
+        return Button {
+            onSelect(choice)
+        } label: {
+            VStack(spacing: 5) {
+                fill()
+                    .frame(height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                    )
+                    .padding(3)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                    )
+
+                Text(name)
+                    .font(.caption)
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(name) theme")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: - About View
+
+struct AboutView: View {
+    @EnvironmentObject var settings: AppSettings
+    @StateObject private var updateChecker = UpdateChecker.shared
+    @StateObject private var accessibility = AccessibilityPermission.shared
+
+    /// The running app's version, read from the bundle so it can't drift.
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
+    }
 
     private var lastCheckedText: String {
         guard let date = updateChecker.lastUpdateCheckDate else {
@@ -1332,315 +849,139 @@ struct UpdateCheckCard: View {
         return "Last checked \(formatter.localizedString(for: date, relativeTo: Date()))"
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "arrow.down.circle.fill")
-                    .foregroundStyle(.blue)
-                Text("Updates")
-                    .font(.system(size: 14, weight: .semibold))
-
-                Spacer()
-
-                Text(lastCheckedText)
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-            }
-
-            Button {
-                updateChecker.checkForUpdates()
-            } label: {
-                Text("Check for Updates")
-            }
-            .disabled(!updateChecker.canCheckForUpdates)
-
-            Toggle(isOn: $updateChecker.automaticallyChecksForUpdates) {
-                Text("Check automatically")
-                    .font(.system(size: 12))
-            }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-
-            Text("Updates install with one click — EyeBreak downloads the new version, replaces itself, and reopens. Every update is signature-verified before it is installed.")
-                .font(.system(size: 11))
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color.blue.opacity(0.06))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.blue.opacity(0.15), lineWidth: 1)
-                )
-        )
-        .padding(.horizontal, 24)
-    }
-}
-
-// MARK: - Keyboard Shortcuts Permission Card
-
-/// Shows whether the global shortcuts can actually fire. Because EyeBreak is
-/// ad-hoc signed, macOS revokes this grant on every update, so users need a
-/// visible way to notice and restore it.
-struct KeyboardShortcutsCard: View {
-    @ObservedObject var permission: AccessibilityPermission
+    private static let shortcuts: [(action: String, keys: String)] = [
+        ("Take a Break Now", "\u{21E7}\u{2318}B"),
+        ("Start Timer", "\u{21E7}\u{2318}S"),
+        ("Stop Timer", "\u{21E7}\u{2318}X"),
+        ("Show a Reminder", "\u{21E7}\u{2318}R"),
+        ("Show a Water Reminder", "\u{21E7}\u{2318}W"),
+        ("Open Settings", "\u{21E7}\u{2318}O")
+    ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: permission.isTrusted ? "keyboard.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(permission.isTrusted ? .blue : .orange)
-                Text("Keyboard Shortcuts")
-                    .font(.system(size: 14, weight: .semibold))
-
-                Spacer()
-
-                Text(permission.isTrusted ? "Enabled" : "Needs permission")
-                    .font(.system(size: 11))
-                    .foregroundColor(permission.isTrusted ? .secondary : .orange)
-            }
-
-            if !permission.isTrusted {
-                Text("macOS resets this permission whenever EyeBreak updates, which stops \u{2318}\u{21E7}B and the other shortcuts from working. Timers and break reminders are unaffected.")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Button("Open Accessibility Settings") {
-                    permission.openAccessibilitySettings()
-                }
-            }
-        }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill((permission.isTrusted ? Color.blue : Color.orange).opacity(0.06))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke((permission.isTrusted ? Color.blue : Color.orange).opacity(0.15), lineWidth: 1)
-                )
-        )
-        .padding(.horizontal, 24)
-    }
-}
-
-// MARK: - About View
-
-struct AboutView: View {
-    @EnvironmentObject var settings: AppSettings
-    @StateObject private var updateChecker = UpdateChecker.shared
-    @StateObject private var accessibility = AccessibilityPermission.shared
-    @State private var isHoveringGithub = false
-    @State private var isHoveringIssue = false
-
-    /// Read from the bundle so this never drifts from the shipped version.
-    private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
-    }
-
-    var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 28) {
-                // App Icon with gradient background
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.blue.opacity(0.2), Color.cyan.opacity(0.1)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 100, height: 100)
-
-                    Image(systemName: "eye.fill")
-                        .font(.system(size: 44))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [.blue, .cyan],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
-                .shadow(color: .blue.opacity(0.2), radius: 15)
-                .padding(.top, 24)
-
+        Form {
+            // MARK: - Identity
+            Section {
                 VStack(spacing: 6) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 84, height: 84)
+                        .accessibilityHidden(true)
+
                     Text("EyeBreak")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [.primary, .primary.opacity(0.8)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
+                        .font(.system(size: 22, weight: .semibold))
 
                     Text("Version \(appVersion)")
-                        .font(.system(size: 14, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 4)
-                        .background(Color.secondary.opacity(0.1))
-                        .cornerRadius(8)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+
+                    Text("Regular breaks for healthier eyes, built on the 20-20-20 rule:\nevery 20 minutes, look 20 feet away for 20 seconds.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
                 }
-
-                UpdateCheckCard(updateChecker: updateChecker)
-
-                KeyboardShortcutsCard(permission: accessibility)
-
-                // Description Card
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Image(systemName: "info.circle.fill")
-                            .foregroundStyle(.blue)
-                        Text("About")
-                            .font(.system(size: 14, weight: .semibold))
-                    }
-
-                    Text("EyeBreak helps you reduce digital eye strain by following the 20-20-20 rule: Every 20 minutes, look at something 20 feet away for 20 seconds. Built with privacy in mind—all your data stays on your Mac.")
-                        .font(.system(size: 13))
-                        .foregroundColor(.secondary)
-                        .lineSpacing(3)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(Color(NSColor.controlBackgroundColor))
-                        .shadow(color: .black.opacity(0.05), radius: 8)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(Color.blue.opacity(0.1), lineWidth: 1)
-                )
-
-                // Features Card
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Image(systemName: "sparkles")
-                            .foregroundStyle(.orange)
-                        Text("Key Features")
-                            .font(.system(size: 14, weight: .semibold))
-                    }
-
-                    VStack(spacing: 8) {
-                        FeatureRow(icon: "eye.fill", title: "20-20-20 Rule", description: "Scientifically-backed eye care")
-                        FeatureRow(icon: "timer", title: "Smart Timer", description: "Automatic break reminders")
-                        FeatureRow(icon: "drop.fill", title: "Water Reminders", description: "Stay hydrated")
-                        FeatureRow(icon: "sparkles", title: "Ambient Reminders", description: "Gentle exercise prompts")
-                        FeatureRow(icon: "calendar", title: "Smart Schedule", description: "Respects your work hours")
-                        FeatureRow(icon: "lock.fill", title: "Privacy First", description: "All data stays local")
-                    }
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(Color(NSColor.controlBackgroundColor))
-                        .shadow(color: .black.opacity(0.05), radius: 8)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(Color.orange.opacity(0.1), lineWidth: 1)
-                )
-
-                // Links
-                HStack(spacing: 16) {
-                    Link(destination: URL(string: "https://github.com/cheat2001/eyebreak")!) {
-                        HStack {
-                            Image(systemName: "link")
-                            Text("GitHub")
-                        }
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.blue)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(Color.blue.opacity(isHoveringGithub ? 0.15 : 0.08))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Color.blue.opacity(0.2), lineWidth: 1)
-                        )
-                        .scaleEffect(isHoveringGithub ? 1.02 : 1.0)
-                    }
-                    .onHover { isHoveringGithub = $0 }
-                    .animation(.easeOut(duration: 0.15), value: isHoveringGithub)
-
-                    Link(destination: URL(string: "https://github.com/cheat2001/eyebreak/issues")!) {
-                        HStack {
-                            Image(systemName: "exclamationmark.bubble")
-                            Text("Report Issue")
-                        }
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.orange)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(Color.orange.opacity(isHoveringIssue ? 0.15 : 0.08))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Color.orange.opacity(0.2), lineWidth: 1)
-                        )
-                        .scaleEffect(isHoveringIssue ? 1.02 : 1.0)
-                    }
-                    .onHover { isHoveringIssue = $0 }
-                    .animation(.easeOut(duration: 0.15), value: isHoveringIssue)
-                }
-
-                // Copyright
-                Text("© 2025 EyeBreak. All rights reserved.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .padding(.bottom, 24)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
             }
-            .padding(.horizontal, 32)
-            .frame(maxWidth: 550)
+            .listRowBackground(Color.clear)
+
+            // MARK: - Updates
+            Section {
+                LabeledContent {
+                    Button("Check for Updates...") {
+                        updateChecker.checkForUpdates()
+                    }
+                    .disabled(!updateChecker.canCheckForUpdates)
+                } label: {
+                    Text("Software Update")
+                    Text(lastCheckedText)
+                }
+
+                Toggle("Check Automatically", isOn: $updateChecker.automaticallyChecksForUpdates)
+            } header: {
+                SectionHeaderView(title: "Updates", icon: "arrow.down.circle", color: .blue)
+            } footer: {
+                Text("Updates install with one click and are signature-verified before they are installed.")
+            }
+
+            // MARK: - Keyboard Shortcuts
+            Section {
+                if !settings.globalShortcutsEnabled {
+                    LabeledContent("Status", value: "Turned off in General")
+                } else if !accessibility.isTrusted {
+                    LabeledContent {
+                        Button("Open Accessibility Settings") {
+                            accessibility.openAccessibilitySettings()
+                        }
+                    } label: {
+                        Label("Needs Permission", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        Text("macOS resets this whenever EyeBreak updates. Timers and breaks are unaffected.")
+                    }
+                }
+
+                ForEach(Self.shortcuts, id: \.action) { shortcut in
+                    LabeledContent(shortcut.action) {
+                        Text(shortcut.keys)
+                            .font(.system(.body, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                SectionHeaderView(title: "Keyboard Shortcuts", icon: "keyboard", color: .blue)
+            } footer: {
+                Text("These work from any app.")
+            }
+
+            // MARK: - Links
+            Section {
+                AboutLinkRow(title: "Website", detail: "eyebreak2.web.app", url: "https://eyebreak2.web.app")
+                AboutLinkRow(title: "Release Notes", detail: "What's new in each version", url: "https://github.com/cheat2001/eyebreak/releases")
+                AboutLinkRow(title: "Source Code", detail: "github.com/cheat2001/eyebreak", url: "https://github.com/cheat2001/eyebreak")
+                AboutLinkRow(title: "Report an Issue", detail: "Bugs and feature requests", url: "https://github.com/cheat2001/eyebreak/issues")
+            } footer: {
+                Text("Free and open source under the MIT License. Your settings and statistics never leave this Mac.")
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+            }
         }
+        .formStyle(.grouped)
+        .padding()
     }
 }
 
-struct FeatureRow: View {
-    let icon: String
+/// A row that opens a web page, in the style of System Settings' link rows.
+struct AboutLinkRow: View {
     let title: String
-    let description: String
+    let detail: String
+    let url: String
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.blue.opacity(0.1))
-                    .frame(width: 30, height: 30)
+        if let destination = URL(string: url) {
+            Link(destination: destination) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title)
+                            .foregroundStyle(.primary)
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
 
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [.blue, .cyan],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    Spacer()
+
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
             }
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.primary)
-
-                Text(description)
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-            }
-
-            Spacer()
+            .buttonStyle(.plain)
         }
     }
 }
@@ -1650,177 +991,81 @@ struct FeatureRow: View {
 struct TimerStatusBanner: View {
     @EnvironmentObject var timerManager: BreakTimerManager
     @EnvironmentObject var settings: AppSettings
-    @State private var pulseAnimation = false
-    
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 24) {
-                // Enhanced status indicator with animation
+            HStack(spacing: 14) {
+                // Status glyph
                 ZStack {
-                    // Outer pulse
                     Circle()
-                        .fill(statusColor.opacity(0.2))
+                        .fill(statusColor.opacity(0.16))
                         .frame(width: 40, height: 40)
-                        .scaleEffect(pulseAnimation && timerManager.state.isActive ? 1.3 : 1.0)
-                        .animation(
-                            timerManager.state.isActive ?
-                            .easeInOut(duration: 1.5).repeatForever(autoreverses: true) : .default,
-                            value: pulseAnimation
-                        )
-                    
-                    // Middle ring
-                    Circle()
-                        .stroke(
-                            LinearGradient(
-                                colors: [statusColor, statusColor.opacity(0.6)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 2
-                        )
-                        .frame(width: 24, height: 24)
-                    
-                    // Core indicator
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [statusColor, statusColor.opacity(0.8)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 12, height: 12)
-                        .shadow(color: statusColor.opacity(0.5), radius: 4)
+
+                    Image(systemName: statusIcon)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(statusColor)
                 }
-                .onAppear { pulseAnimation = true }
-                
-                // Enhanced timer display
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(statusText)
-                            .font(.headline)
-                            .fontWeight(.semibold)
-                            .foregroundColor(statusColor)
-                        
-                        if case .working(let seconds) = timerManager.state {
-                            Text("\(formatTime(seconds)) remaining")
-                                .font(.system(.subheadline, design: .monospaced))
-                                .foregroundColor(.secondary)
-                                .contentTransition(.numericText())
-                        } else if case .breaking(let seconds) = timerManager.state {
-                            Text("\(seconds) seconds")
-                                .font(.system(.subheadline, design: .monospaced))
-                                .foregroundColor(.secondary)
-                                .contentTransition(.numericText())
-                        } else if case .preBreak(let seconds) = timerManager.state {
-                            Text("Break in \(seconds)s")
-                                .font(.system(.subheadline, design: .monospaced))
-                                .foregroundColor(.orange)
-                                .contentTransition(.numericText())
-                        } else {
-                            Text("Start your healthy eye habit")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    
-                    // Visual icon based on state
-                    if timerManager.state.isActive {
-                        Image(systemName: statusIcon)
-                            .font(.title2)
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [statusColor, statusColor.opacity(0.7)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .symbolEffect(.pulse.byLayer, options: .repeating)
-                    }
+                .animation(.easeInOut(duration: 0.2), value: statusIcon)
+
+                // What the timer is doing, then the number that matters
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(statusText)
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.6)
+                        .textCase(.uppercase)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+
+                    Text(detailText)
+                        .font(.system(size: showsCountdown ? 24 : 15, weight: showsCountdown ? .semibold : .medium, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .contentTransition(.numericText())
+                        .animation(.default, value: detailText)
                 }
-                
-                Spacer()
-                
-                // Enhanced control buttons
+
+                Spacer(minLength: 12)
+
                 controlButtons
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
-            
-            // Enhanced progress bar
-            if case .working(let remaining) = timerManager.state {
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+
+            // Progress through the current work interval or break. Always
+            // present, so the layout does not jump between states.
+            GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Rectangle()
-                        .fill(Color.blue.opacity(0.1))
-                        .frame(height: 4)
-                    
-                    GeometryReader { geometry in
-                        let progress = 1.0 - (Double(remaining) / Double(settings.workIntervalSeconds))
-                        
-                        Rectangle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.blue, Color.cyan],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .frame(width: geometry.size.width * progress, height: 4)
-                            .shadow(color: Color.blue.opacity(0.3), radius: 2)
-                            .animation(.linear(duration: 1), value: progress)
-                    }
-                    .frame(height: 4)
-                }
-                .transition(.opacity)
-                
-            } else if case .breaking(let remaining) = timerManager.state {
-                ZStack(alignment: .leading) {
+                        .fill(Color.primary.opacity(0.06))
+
                     Rectangle()
-                        .fill(Color.green.opacity(0.1))
-                        .frame(height: 4)
-                    
-                    GeometryReader { geometry in
-                        let progress = 1.0 - (Double(remaining) / Double(settings.breakDurationSeconds))
-                        
-                        Rectangle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.green, Color.mint],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .frame(width: geometry.size.width * progress, height: 4)
-                            .shadow(color: Color.green.opacity(0.3), radius: 2)
-                            .animation(.linear(duration: 1), value: progress)
-                    }
-                    .frame(height: 4)
+                        .fill(statusColor)
+                        .frame(width: geometry.size.width * progress)
+                        .animation(.linear(duration: 1), value: progress)
                 }
-                .transition(.opacity)
             }
+            .frame(height: 3)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 0)
-                .fill(Color(NSColor.controlBackgroundColor))
-                .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
-        )
+        .background(Color(NSColor.controlBackgroundColor))
     }
-    
+
     private var statusIcon: String {
         switch timerManager.state {
-        case .working: return "desktopcomputer"
-        case .breaking: return "eye.slash.fill"
+        case .idle: return "eye"
+        case .working: return "eye.fill"
         case .preBreak: return "bell.fill"
-        default: return "timer"
+        case .breaking: return "eye.slash.fill"
+        case .paused: return timerManager.primaryPauseReason?.icon ?? "pause.fill"
         }
     }
-    
+
     private var statusColor: Color {
         switch timerManager.state {
         case .idle:
             return .gray
         case .working:
-            return .blue
+            return .accentColor
         case .preBreak:
             return .orange
         case .breaking:
@@ -1829,48 +1074,52 @@ struct TimerStatusBanner: View {
             return .yellow
         }
     }
-    
-    private var timerDisplay: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(statusText)
-                .font(.headline)
-                .foregroundColor(.primary)
-            
-            Text(timeText)
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundColor(.primary)
-                .monospacedDigit()
-        }
-    }
-    
+
     private var statusText: String {
         switch timerManager.state {
         case .idle:
-            return "Idle"
+            return "Timer off"
         case .working:
-            return "Next break in:"
+            return "Next break in"
         case .preBreak:
-            return "Break starting soon:"
+            return "Break starting in"
         case .breaking:
-            return "Break time remaining:"
+            return "On a break"
         case .paused:
             return "Paused"
         }
     }
-    
-    private var timeText: String {
+
+    /// True when the second line is a running countdown rather than a sentence.
+    private var showsCountdown: Bool {
+        timerManager.state.isActive
+    }
+
+    private var detailText: String {
         switch timerManager.state {
         case .idle:
-            return "--:--"
-        case .working(let remainingSeconds), .preBreak(let remainingSeconds), .breaking(let remainingSeconds):
-            let minutes = remainingSeconds / 60
-            let seconds = remainingSeconds % 60
-            return String(format: "%02d:%02d", minutes, seconds)
+            return "Start whenever you're ready"
+        case .working(let seconds), .preBreak(let seconds), .breaking(let seconds):
+            return String(format: "%d:%02d", seconds / 60, seconds % 60)
         case .paused:
-            return "--:--"
+            return pausedDetail
         }
     }
-    
+
+    /// How far through the current phase the timer is, 0...1.
+    private var progress: Double {
+        switch timerManager.state {
+        case .working(let seconds), .preBreak(let seconds):
+            let total = Double(max(1, settings.workIntervalSeconds))
+            return min(1, max(0, 1 - Double(seconds) / total))
+        case .breaking(let seconds):
+            let total = Double(max(1, settings.breakDurationSeconds))
+            return min(1, max(0, 1 - Double(seconds) / total))
+        case .idle, .paused:
+            return 0
+        }
+    }
+
     private var controlButtons: some View {
         HStack(spacing: 12) {
             switch timerManager.state {
@@ -1887,18 +1136,32 @@ struct TimerStatusBanner: View {
                 Button {
                     timerManager.takeBreakNow()
                 } label: {
-                    Label("Break Now", systemImage: "pause.fill")
+                    Label("Break Now", systemImage: "eye.slash.fill")
                 }
                 .buttonStyle(.bordered)
                 .keyboardShortcut("b", modifiers: [.command, .shift])
-                
-                Button {
-                    timerManager.stop()
+                .fixedSize()
+
+                // Pausing and stopping share one menu so the banner stays
+                // readable at the window's minimum width.
+                Menu {
+                    ForEach(PauseDuration.allCases) { duration in
+                        Button(duration.title) {
+                            timerManager.pause(for: duration)
+                        }
+                    }
+
+                    Divider()
+
+                    Button("Stop Timer") {
+                        timerManager.stop()
+                    }
+                    .keyboardShortcut("x", modifiers: [.command, .shift])
                 } label: {
-                    Label("Stop", systemImage: "stop.fill")
+                    Label("Pause", systemImage: "pause.fill")
                 }
-                .buttonStyle(.bordered)
-                .keyboardShortcut("x", modifiers: [.command, .shift])
+                .menuStyle(.borderedButton)
+                .fixedSize()
                 
             case .breaking:
                 Button {
@@ -1915,7 +1178,27 @@ struct TimerStatusBanner: View {
                     Label("Resume", systemImage: "play.fill")
                 }
                 .buttonStyle(.borderedProminent)
+
+                Button {
+                    timerManager.stop()
+                } label: {
+                    Label("Stop", systemImage: "stop.fill")
+                }
+                .buttonStyle(.bordered)
             }
+        }
+    }
+
+    /// Why the timer is paused, and for how long if that is known.
+    private var pausedDetail: String {
+        if let until = timerManager.pausedUntil, timerManager.primaryPauseReason == .manual {
+            return "Until \(until.formatted(date: .omitted, time: .shortened))"
+        }
+        switch timerManager.primaryPauseReason {
+        case .some(.manual), .none:
+            return "Resume whenever you're ready"
+        case .some(let reason):
+            return reason.detail.prefix(1).uppercased() + reason.detail.dropFirst()
         }
     }
     
@@ -1928,22 +1211,19 @@ struct TimerStatusBanner: View {
 
 // MARK: - Section Header View
 
+/// Section title in the standard quiet style. `icon` and `color` are accepted
+/// for source compatibility but no longer drawn: a different colour on every
+/// heading made nothing stand out.
 struct SectionHeaderView: View {
     let title: String
     let icon: String
     let color: Color
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(color)
-
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(color)
-        }
-        .textCase(nil)
+        Text(title)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .textCase(nil)
     }
 }
 
@@ -2004,57 +1284,119 @@ struct SettingsSectionCard<Content: View>: View {
 
 // MARK: - Break Style Option Card
 
+/// One break style, shown as a miniature of what it puts on screen.
 struct BreakStyleOptionCard: View {
     let style: BreakStyle
     let isSelected: Bool
     let onSelect: () -> Void
 
+    // The thumbnails are drawn in the break screen's own theme, so the picker
+    // previews the colours the user will actually see.
+    @ObservedObject private var settings = AppSettings.shared
+
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: 14) {
-                // Icon
-                ZStack {
-                    Circle()
-                        .fill(isSelected ? Color.purple.opacity(0.15) : Color.secondary.opacity(0.08))
-                        .frame(width: 44, height: 44)
+            VStack(spacing: 7) {
+                BreakStyleThumbnail(style: style, theme: settings.theme(for: .breakOverlay))
+                    .padding(3)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 2.5)
+                    )
 
-                    Image(systemName: style.icon)
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundColor(isSelected ? .purple : .secondary)
-                }
-
-                // Text
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(style.rawValue)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(isSelected ? .primary : .secondary)
-
-                    Text(style.description)
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                // Checkmark
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 20))
-                        .foregroundColor(.purple)
-                }
+                Text(style.rawValue)
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .lineLimit(1)
             }
-            .padding(12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected ? Color.purple.opacity(0.08) : Color.secondary.opacity(0.04))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(isSelected ? Color.purple.opacity(0.3) : Color.clear, lineWidth: 1.5)
-            )
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(style.description)
+        .accessibilityLabel(style.rawValue)
+        .accessibilityHint(style.description)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A tiny picture of a display during a break in the given style.
+struct BreakStyleThumbnail: View {
+    let style: BreakStyle
+    let theme: ColorTheme
+
+    var body: some View {
+        ZStack {
+            // The desktop underneath
+            Color.primary.opacity(0.07)
+
+            switch style {
+            case .blurScreen:
+                // The whole display is covered; a countdown sits in the middle.
+                theme.backgroundGradient()
+
+                VStack(spacing: 6) {
+                    Capsule()
+                        .fill(Color.white.opacity(0.85))
+                        .frame(width: 40, height: 5)
+
+                    Circle()
+                        .trim(from: 0, to: 0.7)
+                        .stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 20, height: 20)
+                }
+
+            case .notificationOnly:
+                // Work stays visible; a small window appears in the corner.
+                VStack(alignment: .leading, spacing: 5) {
+                    Capsule().fill(Color.primary.opacity(0.16)).frame(width: 50, height: 4)
+                    Capsule().fill(Color.primary.opacity(0.11)).frame(width: 34, height: 4)
+                    Capsule().fill(Color.primary.opacity(0.11)).frame(width: 42, height: 4)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(10)
+
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(theme.backgroundColor)
+                    .frame(width: 38, height: 30)
+                    .overlay(
+                        Circle()
+                            .trim(from: 0, to: 0.7)
+                            .stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .frame(width: 13, height: 13)
+                    )
+                    .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(8)
+
+            case .eyeExercise:
+                // A dot to follow around a guide circle.
+                theme.backgroundGradient()
+
+                Circle()
+                    .stroke(Color.white.opacity(0.4), lineWidth: 1)
+                    .frame(width: 44, height: 44)
+                Rectangle()
+                    .fill(Color.white.opacity(0.25))
+                    .frame(width: 44, height: 1)
+                Rectangle()
+                    .fill(Color.white.opacity(0.25))
+                    .frame(width: 1, height: 44)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 9, height: 9)
+                    .offset(x: 13, y: -9)
+            }
+        }
+        .frame(height: 78)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+        )
+        .accessibilityHidden(true)
     }
 }
 
@@ -2068,97 +1410,38 @@ struct EnhancedSliderCard: View {
     let color: Color
     let range: ClosedRange<Double>
     let onChange: (Double) -> Void
-    
-    @State private var animateValue = false
-    
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
-                // Icon with gradient background
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [color.opacity(0.3), color.opacity(0.15)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 32, height: 32)
-                    
-                    Image(systemName: icon)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [color, color.opacity(0.8)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .font(.system(size: 14))
-                }
-                
                 Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundColor(.secondary)
-                
+
                 Spacer()
-                
-                // Value display with animation
-                HStack(spacing: 4) {
-                    Text("\(value)")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [color, color.opacity(0.8)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .contentTransition(.numericText())
-                    
-                    Text(unit)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .fontWeight(.medium)
-                }
-                .scaleEffect(animateValue ? 1.1 : 1.0)
-                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: animateValue)
+
+                Text("\(value) \(unit)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
             }
-            
-            // Custom styled slider
+
+            // Continuous, rounded to whole units: no row of tick marks, and it
+            // spans the row instead of sharing it with a label.
             Slider(
                 value: Binding(
                     get: { Double(value) },
                     set: { newValue in
-                        onChange(newValue)
-                        animateValue = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                            animateValue = false
-                        }
+                        let rounded = newValue.rounded()
+                        guard Int(rounded) != value else { return }
+                        onChange(rounded)
                     }
                 ),
-                in: range,
-                step: 1
+                in: range
             )
-            .tint(color)
+            .labelsHidden()
+            .accessibilityLabel(title)
+            .accessibilityValue("\(value) \(unit)")
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(color.opacity(0.06))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(
-                            LinearGradient(
-                                colors: [color.opacity(0.2), color.opacity(0.1)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1
-                        )
-                )
-        )
+        .padding(.vertical, 2)
     }
 }
 

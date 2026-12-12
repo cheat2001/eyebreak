@@ -9,14 +9,19 @@ import SwiftUI
 
 struct BreakOverlayView: View {
     let duration: Int
+    /// When the break ends. Every display's overlay counts down to the same
+    /// instant, so they stay in step with each other and with the timer that
+    /// actually ends the break.
+    let endDate: Date
     let style: ScreenBlurManager.OverlayStyle
+    /// The overlay on the display the user is working on carries the controls;
+    /// the others stay quiet.
+    let isPrimary: Bool
     let onSkip: () -> Void
+    let onPostpone: ((Int) -> Void)?
     
-    @State private var remainingSeconds: Int
-    @State private var timer: Timer?
     @State private var opacity: Double = 0
-    @State private var scale: CGFloat = 0.8
-    @State private var eventMonitor: Any?
+    @State private var scale: CGFloat = 0.94
     @AccessibilityFocusState private var isMessageFocused: Bool
     
     // Get the color theme from settings
@@ -25,13 +30,35 @@ struct BreakOverlayView: View {
     private var currentTheme: ColorTheme {
         settings.breakOverlayTheme
     }
+
+    /// One suggestion per break, so the screen is not identical every time.
+    private let tip: String
     
-    init(duration: Int, style: ScreenBlurManager.OverlayStyle, onSkip: @escaping () -> Void) {
+    init(
+        duration: Int,
+        endDate: Date? = nil,
+        style: ScreenBlurManager.OverlayStyle,
+        isPrimary: Bool = true,
+        onSkip: @escaping () -> Void,
+        onPostpone: ((Int) -> Void)? = nil
+    ) {
         self.duration = duration
+        self.endDate = endDate ?? Date().addingTimeInterval(TimeInterval(duration))
         self.style = style
+        self.isPrimary = isPrimary
         self.onSkip = onSkip
-        _remainingSeconds = State(initialValue: duration)
+        self.onPostpone = onPostpone
+        self.tip = Self.tips.randomElement() ?? Self.tips[0]
     }
+
+    private static let tips = [
+        "Blink slowly a few times to refresh your eyes",
+        "Let your shoulders drop and unclench your jaw",
+        "Look out of a window and let your focus drift",
+        "Roll your neck gently from side to side",
+        "Take a slow, deep breath in — and out",
+        "Stand up and stretch if you can"
+    ]
     
     var body: some View {
         ZStack {
@@ -51,54 +78,40 @@ struct BreakOverlayView: View {
             currentTheme.backgroundColor.opacity(currentTheme.backgroundOpacity * 0.3)
                 .ignoresSafeArea()
             
-            // Optimized: Remove floating particles to reduce CPU usage
-            
-            // Content
-            VStack(spacing: 40) {
-                Spacer()
-                
-                // Main content based on style
-                switch style {
-                case .blur:
-                    standardBreakContent
-                case .exercise:
-                    eyeExerciseContent
+            // The countdown is derived from the clock once a second rather than
+            // kept in view state, so nothing here can drift or outlive the break.
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let remaining = remainingSeconds(at: context.date)
+
+                VStack(spacing: 40) {
+                    Spacer()
+                    
+                    // Main content based on style
+                    switch style {
+                    case .blur:
+                        standardBreakContent(remaining: remaining)
+                    case .exercise:
+                        AnimatedEyeExerciseView(remainingSeconds: remaining, totalDuration: duration)
+                    }
+                    
+                    Spacer()
+                    
+                    if isPrimary {
+                        controls
+                    }
                 }
-                
-                Spacer()
-                
-                // Skip hint
-                skipHint
+                .padding(40)
             }
-            .padding(40)
             .opacity(opacity)
             .scaleEffect(scale)
         }
+        .contentShape(Rectangle())
         .onAppear {
             startAnimation()
-            startTimer()
             isMessageFocused = true
-            
-            // Add ESC key monitoring safely
-            eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [onSkip] event in
-                if event.keyCode == 53 { // ESC key
-                    DispatchQueue.main.async {
-                        onSkip()
-                    }
-                    return nil // Consume the event
-                }
-                return event
-            }
-        }
-        .onDisappear {
-            stopTimer()
-            // Remove event monitor to prevent leaks
-            if let monitor = eventMonitor {
-                NSEvent.removeMonitor(monitor)
-                eventMonitor = nil
-            }
         }
         .onTapGesture {
+            guard settings.allowSkippingBreaks else { return }
             DispatchQueue.main.async {
                 onSkip()
             }
@@ -107,7 +120,7 @@ struct BreakOverlayView: View {
     
     // MARK: - Standard Break Content
     
-    private var standardBreakContent: some View {
+    private func standardBreakContent(remaining: Int) -> some View {
         VStack(spacing: 32) {
             // Optimized: Simplified icon with minimal animation
             ZStack {
@@ -152,88 +165,41 @@ struct BreakOverlayView: View {
                 .shadow(color: Color.black.opacity(0.3), radius: 10)
                 .accessibilityFocused($isMessageFocused)
             
-            // Instruction with subtle animation
-            VStack(spacing: 12) {
-                HStack(spacing: 12) {
-                    Image(systemName: "arrow.left.and.right")
-                        .font(.title2)
-                        .foregroundColor(currentTheme.accentColor)
-                    
+            if isPrimary {
+                VStack(spacing: 12) {
                     Text("Look at something 20 feet away")
                         .font(.system(size: 24, weight: .medium, design: .rounded))
                         .foregroundColor(currentTheme.textColor.opacity(currentTheme.textOpacity))
-                }
-                
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles")
-                        .font(.caption)
-                        .foregroundColor(currentTheme.accentColor.opacity(0.8))
-                    Text("Give your eyes a rest")
-                        .font(.callout)
+                    
+                    Text(tip)
+                        .font(.system(size: 16, design: .rounded))
                         .foregroundColor(currentTheme.secondaryTextColor.opacity(currentTheme.secondaryTextOpacity))
-                    Image(systemName: "sparkles")
-                        .font(.caption)
-                        .foregroundColor(currentTheme.accentColor.opacity(0.8))
                 }
+                .multilineTextAlignment(.center)
+                .shadow(color: Color.black.opacity(0.3), radius: 5)
             }
-            .multilineTextAlignment(.center)
-            .shadow(color: Color.black.opacity(0.3), radius: 5)
             
             // Enhanced timer display
-            timerDisplay
+            timerDisplay(remaining: remaining)
         }
-    }
-    
-    // MARK: - Eye Exercise Content
-    
-    private var eyeExerciseContent: some View {
-        AnimatedEyeExerciseView(remainingSeconds: $remainingSeconds, totalDuration: duration)
     }
     
     // MARK: - Timer Display
     
-    private var timerDisplay: some View {
-        ZStack {
-            // Outer decorative ring
+    private func timerDisplay(remaining: Int) -> some View {
+        let progress = duration > 0 ? CGFloat(remaining) / CGFloat(duration) : 0
+
+        return ZStack {
+            // Track
             Circle()
-                .stroke(
-                    LinearGradient(
-                        colors: [
-                            currentTheme.accentColor.opacity(0.3),
-                            currentTheme.backgroundColor.opacity(0.3),
-                            currentTheme.accentColor.opacity(0.3)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 2
-                )
-                .frame(width: 140, height: 140)
-            
-            // Background circle with glow
-            Circle()
-                .fill(currentTheme.backgroundColor.opacity(0.1))
+                .stroke(currentTheme.textColor.opacity(0.18), lineWidth: 8)
                 .frame(width: 130, height: 130)
-                .overlay(
-                    Circle()
-                        .stroke(currentTheme.textColor.opacity(0.2), lineWidth: 8)
-                )
-                .shadow(color: currentTheme.accentColor.opacity(0.3), radius: 20)
             
-            // Progress circle with beautiful animated gradient
+            // Progress
             Circle()
                 .trim(from: 0, to: progress)
                 .stroke(
-                    AngularGradient(
-                        colors: [
-                            currentTheme.accentColor,
-                            currentTheme.backgroundColor,
-                            currentTheme.accentColor.opacity(0.8),
-                            currentTheme.backgroundColor.opacity(0.8),
-                            currentTheme.accentColor
-                        ],
-                        center: .center
-                    ),
+                    currentTheme.accentColor,
                     style: StrokeStyle(lineWidth: 8, lineCap: .round)
                 )
                 .frame(width: 130, height: 130)
@@ -241,85 +207,90 @@ struct BreakOverlayView: View {
                 .shadow(color: currentTheme.accentColor.opacity(0.5), radius: 10)
                 .animation(.linear(duration: 1), value: progress)
             
-            // Countdown text with enhanced styling
+            // Countdown text
             VStack(spacing: 4) {
-                Text("\(remainingSeconds)")
-                    .font(.system(size: 52, weight: .bold, design: .rounded))
+                Text(Self.countdownText(remaining))
+                    .font(.system(size: remaining >= 60 ? 40 : 52, weight: .bold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(currentTheme.textGradient())
                     .shadow(color: currentTheme.accentColor.opacity(0.5), radius: 10)
                     .contentTransition(.numericText())
+                    .animation(.default, value: remaining)
                 
-                Text("seconds")
+                Text(remaining >= 60 ? "remaining" : "seconds")
                     .font(.caption)
                     .foregroundColor(currentTheme.secondaryTextColor.opacity(currentTheme.secondaryTextOpacity))
                     .textCase(.uppercase)
                     .tracking(2)
             }
-            
-            // Rotating accent dots
-            ForEach(0..<8) { index in
-                Circle()
-                    .fill(currentTheme.accentColor.opacity(0.6))
-                    .frame(width: 4, height: 4)
-                    .offset(y: -70)
-                    .rotationEffect(.degrees(Double(index) * 45))
-                    .rotationEffect(.degrees(Double(remainingSeconds) * 6))
-                    .animation(.linear(duration: 2).repeatForever(autoreverses: false), value: remainingSeconds)
-            }
         }
         .frame(width: 140, height: 140)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(remaining) seconds remaining")
+    }
+
+    /// "45" under a minute, "1:30" above it.
+    private static func countdownText(_ seconds: Int) -> String {
+        seconds >= 60 ? String(format: "%d:%02d", seconds / 60, seconds % 60) : "\(seconds)"
     }
     
-    // MARK: - Skip Hint
+    // MARK: - Controls
     
-    private var skipHint: some View {
-        VStack(spacing: 12) {
-            Text("Press ESC or click anywhere to skip")
-                .font(.system(size: 14, design: .rounded))
-                .foregroundColor(currentTheme.secondaryTextColor.opacity(currentTheme.secondaryTextOpacity * 0.8))
-            
-            Text("(Not recommended—your eyes need this!)")
-                .font(.system(size: 12, design: .rounded))
-                .foregroundColor(currentTheme.secondaryTextColor.opacity(currentTheme.secondaryTextOpacity * 0.6))
+    private var controls: some View {
+        VStack(spacing: 16) {
+            if let onPostpone, settings.allowSkippingBreaks {
+                HStack(spacing: 12) {
+                    postponeButton(minutes: 1, action: onPostpone)
+                    postponeButton(minutes: 5, action: onPostpone)
+                }
+            }
+
+            Text(settings.allowSkippingBreaks
+                 ? "Press Esc or click anywhere to skip"
+                 : "This break can't be skipped. Look away and let your eyes rest.")
+                .font(.system(size: 13, design: .rounded))
+                .foregroundColor(currentTheme.secondaryTextColor.opacity(currentTheme.secondaryTextOpacity * 0.7))
         }
     }
-    
-    // MARK: - Computed Properties
-    
-    private var progress: CGFloat {
-        CGFloat(remainingSeconds) / CGFloat(duration)
+
+    private func postponeButton(minutes: Int, action: @escaping (Int) -> Void) -> some View {
+        Button {
+            action(minutes)
+        } label: {
+            Label("Postpone \(minutes) min", systemImage: "clock.arrow.circlepath")
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .foregroundColor(currentTheme.textColor.opacity(currentTheme.textOpacity))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 9)
+                .background(
+                    Capsule().fill(currentTheme.textColor.opacity(0.12))
+                )
+                .overlay(
+                    Capsule().stroke(currentTheme.textColor.opacity(0.22), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .help("Come back to this break in \(minutes) minute\(minutes == 1 ? "" : "s")")
     }
     
     // MARK: - Methods
+
+    private func remainingSeconds(at date: Date) -> Int {
+        min(duration, max(0, Int(endDate.timeIntervalSince(date).rounded(.up))))
+    }
     
     private func startAnimation() {
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+        withAnimation(.easeOut(duration: 0.45)) {
             opacity = 1
             scale = 1
         }
-    }
-    
-    private func startTimer() {
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
-            if remainingSeconds > 0 {
-                remainingSeconds -= 1
-            } else {
-                stopTimer()
-                onSkip()
-            }
-        }
-    }
-    
-    private func stopTimer() {
-        timer?.invalidate()
-        timer = nil
     }
 }
 
 // MARK: - Animated Eye Exercise View
 
 struct AnimatedEyeExerciseView: View {
-    @Binding var remainingSeconds: Int
+    let remainingSeconds: Int
     let totalDuration: Int
     
     @State private var currentDirection: ExerciseDirection = .center

@@ -38,54 +38,33 @@ struct ThemeSettingsCard: View {
                 customEditorSection
             }
         }
-        .padding()
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(NSColor.controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.blue.opacity(0.2), lineWidth: 1)
-        )
     }
     
     private var headerView: some View {
-        HStack {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundColor(.blue)
-            Text(title)
-                .font(.headline)
-            Spacer()
-        }
+        Text(title)
+            .font(.headline)
     }
     
     private var themePickerView: some View {
-        HStack(spacing: 12) {
+        Picker("Theme", selection: Binding(
+            get: { selectedThemeType },
+            set: { newValue in
+                selectedThemeType = newValue
+                onThemeChange()
+            }
+        )) {
             ForEach(ColorThemeType.allCases) { type in
-                ThemeTypeButton(
-                    type: type,
-                    isSelected: selectedThemeType == type,
-                    onSelect: {
-                        selectedThemeType = type
-                        onThemeChange()
-                    }
-                )
+                Text(type.rawValue).tag(type)
             }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
     
     private var descriptionView: some View {
-        HStack {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundColor(.green)
-                .font(.caption)
-            
-            Text(selectedThemeType.description)
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-        .padding(.horizontal, 4)
+        Text(selectedThemeType.description)
+            .font(.caption)
+            .foregroundColor(.secondary)
     }
     
     private var customEditorSection: some View {
@@ -100,9 +79,8 @@ struct ThemeSettingsCard: View {
                     Spacer()
                     Image(systemName: showingCustomEditor ? "chevron.up" : "chevron.down")
                 }
-                .padding()
-                .background(Color.blue.opacity(0.1))
-                .cornerRadius(8)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             
@@ -258,6 +236,7 @@ struct CustomThemeEditor: View {
                     } onEditingChanged: { _ in
                         onThemeChange()
                     }
+                    .labelsHidden()
                     Text(String(format: "%.1f", theme.glassBlurRadius))
                         .frame(width: 40)
                         .foregroundColor(.secondary)
@@ -271,6 +250,7 @@ struct CustomThemeEditor: View {
                     } onEditingChanged: { _ in
                         onThemeChange()
                     }
+                    .labelsHidden()
                     Text(String(format: "%.0f%%", theme.glassHighlightOpacity * 100))
                         .frame(width: 40)
                         .foregroundColor(.secondary)
@@ -334,6 +314,7 @@ struct ColorPickerRow: View {
                     } onEditingChanged: { _ in
                         onOpacityChange()
                     }
+                    .labelsHidden()
                 }
             }
         }

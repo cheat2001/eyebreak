@@ -7,9 +7,14 @@
 //  Two distinct signals, because "presenting" and "being in a call" are not the
 //  same thing and users want different behaviour from each:
 //
-//  * .screenSharing — the user is actively sharing their screen. Detected from
-//    the elevated indicator window that conferencing apps place on screen while
-//    sharing. This approach came from @phalox's work in #3.
+//  * .screenSharing — the user's screen is being shared or recorded. Detected
+//    two ways, either of which is enough:
+//      - the window server reporting that something is capturing the screen.
+//        This is app-agnostic, so it covers Zoom, Teams, Meet in a browser,
+//        QuickTime recordings and anything else, with no list to maintain;
+//      - the elevated indicator window that some conferencing apps place on
+//        screen while sharing. This approach came from @phalox's work in #3 and
+//        is kept as a fallback.
 //
 //  * .anyCall — the user is in a call at all, sharing or not. Detected from the
 //    microphone or camera being active. This is platform-agnostic on purpose:
@@ -47,9 +52,9 @@ enum MeetingPauseMode: String, CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .screenSharing:
-            return "Pauses only while you are presenting, so reminders keep working during calls you are just attending."
+            return "Pauses while your screen is being shared or recorded, so a break never appears in front of an audience. Reminders keep working during calls you are just attending."
         case .anyCall:
-            return "Pauses whenever your microphone or camera is active. Works with any platform, including Google Meet in a browser."
+            return "Pauses whenever your microphone or camera is in use, as well as while sharing your screen. Works with any app, including Google Meet in a browser."
         }
     }
 }
@@ -67,6 +72,14 @@ final class MeetingDetector {
     /// Polling interval. Five seconds is responsive enough for something that
     /// only gates break reminders, and cheap enough to run continuously.
     private let pollInterval: TimeInterval = 5.0
+
+    /// How many polls in a row must agree before the state flips. Taking a
+    /// screenshot or a dictation blip looks like a meeting for a moment, and a
+    /// presenter switching the shared window looks like the meeting ending;
+    /// neither should pause or resume anything.
+    private let pollsToConfirm = 2
+    private var pendingState: Bool?
+    private var pendingCount = 0
 
     /// Conferencing apps whose screen-share indicator window we look for.
     /// Only used by .screenSharing — .anyCall deliberately needs no list.
@@ -96,11 +109,17 @@ final class MeetingDetector {
 
     func start() {
         stop()
-        // Evaluate immediately so enabling the setting takes effect at once.
-        check()
-        timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
+        pendingState = nil
+        pendingCount = 0
+        // Evaluate immediately so a meeting already in progress is picked up
+        // without waiting out the confirmation window.
+        check(confirmImmediately: true)
+        let timer = Timer(timeInterval: pollInterval, repeats: true) { [weak self] _ in
             self?.check()
         }
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     func stop() {
@@ -116,7 +135,7 @@ final class MeetingDetector {
 
     // MARK: - Detection
 
-    private func check() {
+    private func check(confirmImmediately: Bool = false) {
         let settings = AppSettings.shared
         guard settings.pauseDuringMeetings else {
             if isInMeeting {
@@ -131,10 +150,27 @@ final class MeetingDetector {
         case .screenSharing:
             detected = isSharingScreen()
         case .anyCall:
-            detected = isMicrophoneActive() || isCameraActive()
+            detected = isSharingScreen() || isMicrophoneActive() || isCameraActive()
         }
 
-        guard detected != isInMeeting else { return }
+        guard detected != isInMeeting else {
+            pendingState = nil
+            pendingCount = 0
+            return
+        }
+
+        if !confirmImmediately {
+            if pendingState == detected {
+                pendingCount += 1
+            } else {
+                pendingState = detected
+                pendingCount = 1
+            }
+            guard pendingCount >= pollsToConfirm else { return }
+        }
+
+        pendingState = nil
+        pendingCount = 0
         isInMeeting = detected
         log.info("Meeting state changed: \(detected ? "in meeting" : "ended")")
         onMeetingStateChanged?(detected)
@@ -142,9 +178,33 @@ final class MeetingDetector {
 
     // MARK: - Screen sharing
 
+    /// True when the screen is being shared or recorded.
+    private func isSharingScreen() -> Bool {
+        isScreenBeingCaptured() || hasShareIndicatorWindow()
+    }
+
+    /// Asks the window server whether anything is capturing the screen.
+    ///
+    /// `CGSIsScreenWatcherPresent` is not a public API, so it is looked up at
+    /// run time rather than linked: if a future macOS drops it, the lookup
+    /// returns nil and detection falls back to the indicator-window check
+    /// instead of failing to launch.
+    private static let screenWatcherPresent: (@convention(c) () -> Bool)? = {
+        guard let handle = dlopen(nil, RTLD_NOW),
+              let symbol = dlsym(handle, "CGSIsScreenWatcherPresent") else {
+            log.info("CGSIsScreenWatcherPresent unavailable; using indicator windows only")
+            return nil
+        }
+        return unsafeBitCast(symbol, to: (@convention(c) () -> Bool).self)
+    }()
+
+    private func isScreenBeingCaptured() -> Bool {
+        Self.screenWatcherPresent?() ?? false
+    }
+
     /// True when a conferencing app has an elevated indicator window on screen —
     /// the toolbar or capture border shown while sharing.
-    private func isSharingScreen() -> Bool {
+    private func hasShareIndicatorWindow() -> Bool {
         let running = NSWorkspace.shared.runningApplications.filter {
             guard let id = $0.bundleIdentifier else { return false }
             return Self.conferencingBundleIds.contains(id)

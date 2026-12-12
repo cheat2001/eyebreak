@@ -5,6 +5,67 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Break overlay on every display** (#5). The full-screen break now covers all connected
+  displays instead of only the one under the pointer, and follows displays being plugged in
+  or unplugged mid-break. Prefer the old behaviour? Settings > Breaks > Displays >
+  "Active Display Only".
+- **Pause During Meetings** (#2), off by default. Choose "Only when I'm sharing my screen"
+  or "Whenever I'm in a call". Screen sharing is detected system-wide, so it works with
+  Zoom, Teams, Google Meet in a browser and screen recordings without a list of apps.
+- **Pause For** 15 minutes, 30 minutes, 1 hour, 2 hours or until tomorrow, from the menu bar
+  or the Settings banner. Reminders come back on their own.
+- **Postpone a break** by 1 or 5 minutes from the break screen, or from the menu bar.
+  A postponed break is not counted as skipped.
+- **Menu bar menu** now shows what the timer is doing and today's progress, and offers only
+  the actions that apply: Pause/Resume, Pause For, Skip Break, Postpone Break.
+- **Locked-screen time counts as a break.** If the screen was locked, asleep or on the
+  screen saver for at least a break's length, the timer starts a fresh interval when you
+  return instead of interrupting you moments later. Can be turned off in Settings > General.
+- **Allow Skipping Breaks** (Settings > Breaks). Turn it off and breaks can't be skipped or
+  postponed; pressing Esc three times still ends one in an emergency.
+- **Heads-up before a break.** For the last seconds before a break, a small pill under the
+  menu bar counts down and offers Start Now or Postpone, so a break no longer lands in the
+  middle of a sentence. It replaces the pre-break notification and can be turned off in
+  Settings > Breaks.
+- **Built-in themes.** Eight ready-made themes (Ocean, Forest, Sunset, Lavender, Rose, Sand,
+  Midnight, Graphite) in Settings > Appearance. One click applies a theme to the break
+  screen and both kinds of reminder; each can still be given its own theme or custom colours.
+- **Light, Dark or Match System** appearance for EyeBreak's windows.
+- Options to hide the menu bar countdown and to turn off the global keyboard shortcuts.
+- Settings reopens on the tab you last used.
+
+### Changed
+
+- **Settings redesigned.** One accent colour and standard macOS rows throughout, replacing
+  the tinted cards and per-section colours. It is split into General, Breaks, Reminders,
+  Appearance and Statistics instead of one long Breaks page, with a new Smart Pause section
+  for idle and meeting detection and a single status strip at the top of every tab.
+- **Break style picker** shows a miniature of each style, drawn in your current theme.
+- **Floating break window** redesigned: it follows your theme and gains Postpone.
+- **About page rebuilt**: app icon and version, updates, a keyboard shortcut reference and
+  links to the website, release notes and source, in place of the feature list.
+- When paused, the app says why: in a meeting, screen locked, outside work hours, and so on.
+- The break screen shows a different stretch or relaxation tip each time.
+- While a break is on screen it takes the keyboard, so Esc works immediately and typing no
+  longer lands in the app hidden underneath.
+
+### Fixed
+
+- Unlocking the screen or returning from idle no longer resumes the timer while another
+  reason to pause (such as a meeting) still applies.
+- Smart Schedule: reminders paused at the end of work hours now resume when work hours
+  begin again, instead of staying paused until the next unlock or wake.
+- The timer now pauses when the Mac goes to sleep (the sleep notification was being
+  listened for in the wrong place).
+- "Floating Window" breaks were counted twice in statistics.
+- The countdown no longer stalls while a menu is open or a slider is being dragged.
+- Changing the idle threshold takes effect immediately rather than after a relaunch.
+- The floating break window respects the sound setting and opens on the display in use.
+
 ## [2.3.0] - 2025-12-06
 
 ### 🎨 Professional UI Polish Update

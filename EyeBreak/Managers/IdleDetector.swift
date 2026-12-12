@@ -15,14 +15,15 @@ class IdleDetector {
     // MARK: - Properties
     
     private var timer: Timer?
-    private let threshold: TimeInterval
+    /// Read on every check, so a changed setting applies immediately.
+    private let threshold: () -> TimeInterval
     private var isIdle = false
     
     var onIdleStateChanged: ((Bool) -> Void)?
     
     // MARK: - Initialization
     
-    init(threshold: TimeInterval = 300) { // Default 5 minutes
+    init(threshold: @escaping () -> TimeInterval = { 300 }) { // Default 5 minutes
         self.threshold = threshold
     }
     
@@ -50,7 +51,7 @@ class IdleDetector {
     
     private func checkIdleTime() {
         let idleTime = getSystemIdleTime()
-        let shouldBeIdle = idleTime >= threshold
+        let shouldBeIdle = idleTime >= threshold()
         
         if shouldBeIdle != isIdle {
             isIdle = shouldBeIdle

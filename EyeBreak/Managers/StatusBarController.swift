@@ -9,10 +9,15 @@ import AppKit
 import SwiftUI
 import Combine
 
-class StatusBarController: NSObject, ObservableObject {
+class StatusBarController: NSObject, ObservableObject, NSMenuDelegate {
     private(set) var statusItem: NSStatusItem?
     private var cancellables = Set<AnyCancellable>()
     private var timerManager = BreakTimerManager.shared
+    private let settings = AppSettings.shared
+
+    /// The status line at the top of the menu, kept so it can keep counting
+    /// down while the menu is open.
+    private weak var statusLineItem: NSMenuItem?
 
     override init() {
         super.init()
@@ -38,15 +43,25 @@ class StatusBarController: NSObject, ObservableObject {
                 self?.updateMenuBarText(for: state)
             }
             .store(in: &cancellables)
+
+        // The pause reason and the "show countdown" setting change what is
+        // shown without the timer state itself changing.
+        Publishers.Merge(
+            timerManager.$pauseReasons.map { _ in () },
+            settings.objectWillChange.map { _ in () }
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] in
+            guard let self else { return }
+            self.updateMenuBarText(for: self.timerManager.state)
+        }
+        .store(in: &cancellables)
     }
 
     private func updateMenuBarText(for state: TimerState) {
         guard let button = statusItem?.button else { return }
 
-        // Get the icon
-        let icon: NSImage?
         let iconName: String
-
         switch state {
         case .idle:
             iconName = "eye"
@@ -58,24 +73,21 @@ class StatusBarController: NSObject, ObservableObject {
             iconName = "pause.circle"
         }
 
-        icon = NSImage(systemSymbolName: iconName, accessibilityDescription: "EyeBreak")
+        let icon = NSImage(systemSymbolName: iconName, accessibilityDescription: "EyeBreak")
         icon?.isTemplate = true
 
         // Apply configuration for menu bar appropriate sizing
         let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium, scale: .small)
         let configuredIcon = icon?.withSymbolConfiguration(config)
 
-        // Format the time text
+        // A frozen number next to a pause icon reads like a stuck countdown,
+        // so the time is only shown while it is actually running.
         let timeText: String
         switch state {
-        case .idle:
+        case .working(let seconds), .preBreak(let seconds), .breaking(let seconds):
+            timeText = settings.showMenuBarCountdown ? formatTimeCompact(seconds) : ""
+        case .idle, .paused:
             timeText = ""
-        case .working(let seconds), .preBreak(let seconds):
-            timeText = formatTimeCompact(seconds)
-        case .breaking(let seconds):
-            timeText = formatTimeCompact(seconds)
-        case .paused(_, let seconds):
-            timeText = formatTimeCompact(seconds)
         }
 
         // Update button
@@ -84,9 +96,9 @@ class StatusBarController: NSObject, ObservableObject {
         if timeText.isEmpty {
             button.imagePosition = .imageOnly
             button.title = ""
+            button.attributedTitle = NSAttributedString(string: "")
         } else {
             button.imagePosition = .imageLeading
-            button.title = " \(timeText)"
 
             // Style the title
             let attributes: [NSAttributedString.Key: Any] = [
@@ -97,33 +109,34 @@ class StatusBarController: NSObject, ObservableObject {
         }
 
         // Update tooltip
-        button.toolTip = tooltipText(for: state)
+        button.toolTip = "EyeBreak - \(statusLine(for: state))"
+
+        // Keep the open menu's status line live.
+        statusLineItem?.title = statusLine(for: state)
     }
 
     private func formatTimeCompact(_ seconds: Int) -> String {
-        let minutes = seconds / 60
-        let secs = seconds % 60
+        String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
 
-        if minutes > 0 {
-            return "\(minutes):\(String(format: "%02d", secs))"
-        } else {
-            return "0:\(String(format: "%02d", secs))"
+    /// One line saying what the timer is doing right now.
+    private func statusLine(for state: TimerState) -> String {
+        switch state {
+        case .idle:
+            return "Timer is off"
+        case .working(let seconds), .preBreak(let seconds):
+            return "Next break in \(formatTimeCompact(seconds))"
+        case .breaking(let seconds):
+            return "On a break - \(formatTimeCompact(seconds)) left"
+        case .paused:
+            return timerManager.statusText
         }
     }
 
-    private func tooltipText(for state: TimerState) -> String {
-        switch state {
-        case .idle:
-            return "EyeBreak - Click to start"
-        case .working(let seconds):
-            return "Working - Break in \(formatTimeCompact(seconds))"
-        case .preBreak(let seconds):
-            return "Break starting in \(seconds) seconds"
-        case .breaking(let seconds):
-            return "On break - \(seconds) seconds remaining"
-        case .paused:
-            return "Timer paused"
-        }
+    private var todayLine: String {
+        let stats = settings.getTodayStats()
+        let taken = "\(stats.breaksCompleted) of \(settings.dailyBreakGoal) breaks today"
+        return stats.breaksSkipped > 0 ? "\(taken), \(stats.breaksSkipped) skipped" : taken
     }
     
     private func setupStatusBar() {
@@ -164,58 +177,125 @@ class StatusBarController: NSObject, ObservableObject {
         item.behavior = []  // Empty behavior = non-removable by user
         item.autosaveName = "EyeBreakStatusItem" // Persist across launches
         
-        
-        // Create menu
+        // The menu is rebuilt each time it opens (see menuNeedsUpdate), so it
+        // always offers exactly the actions that make sense right now.
         let menu = NSMenu()
-        menu.autoenablesItems = true
-        
-        // Settings
-        let settingsItem = NSMenuItem(title: "Open Settings...", action: #selector(openSettings), keyEquivalent: ",")
-        settingsItem.target = self
-        menu.addItem(settingsItem)
-        
-        menu.addItem(NSMenuItem.separator())
-        
-        // Timer controls
-        let startItem = NSMenuItem(title: "Start Timer", action: #selector(startTimer), keyEquivalent: "s")
-        startItem.keyEquivalentModifierMask = [.command, .shift]
-        startItem.target = self
-        menu.addItem(startItem)
-        
-        let breakItem = NSMenuItem(title: "Take Break Now", action: #selector(takeBreak), keyEquivalent: "b")
-        breakItem.keyEquivalentModifierMask = [.command, .shift]
-        breakItem.target = self
-        menu.addItem(breakItem)
-        
-        let stopItem = NSMenuItem(title: "Stop Timer", action: #selector(stopTimer), keyEquivalent: "x")
-        stopItem.keyEquivalentModifierMask = [.command, .shift]
-        stopItem.target = self
-        menu.addItem(stopItem)
-        
-        menu.addItem(NSMenuItem.separator())
-        
-        // Reminder
-        let reminderItem = NSMenuItem(title: "Show Reminder", action: #selector(showReminder), keyEquivalent: "r")
-        reminderItem.keyEquivalentModifierMask = [.command, .shift]
-        reminderItem.target = self
-        menu.addItem(reminderItem)
-        
-        menu.addItem(NSMenuItem.separator())
-
-        // Water Reminder
-        let waterReminderItem = NSMenuItem(title: "Show Water Reminder", action: #selector(showWaterReminder), keyEquivalent: "w")
-        waterReminderItem.keyEquivalentModifierMask = [.command, .shift]
-        waterReminderItem.target = self
-        menu.addItem(waterReminderItem)
-
-        // Quit
-        let quitItem = NSMenuItem(title: "Quit EyeBreak", action: #selector(quit), keyEquivalent: "q")
-        quitItem.target = self
-        menu.addItem(quitItem)
-        
-        // Assign menu to status item
+        menu.autoenablesItems = false
+        menu.delegate = self
         item.menu = menu
-        
+    }
+
+    // MARK: - Menu
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        let state = timerManager.state
+
+        // Status
+        let statusLine = infoItem(statusLine(for: state))
+        menu.addItem(statusLine)
+        statusLineItem = statusLine
+        if state != .idle {
+            menu.addItem(infoItem(todayLine))
+        }
+
+        menu.addItem(.separator())
+
+        // Timer controls: only what applies to the current state
+        switch state {
+        case .idle:
+            menu.addItem(item("Start Timer", #selector(startTimer), key: "s", modifiers: [.command, .shift], symbol: "play.fill"))
+        case .paused:
+            menu.addItem(item("Resume", #selector(resumeTimer), symbol: "play.fill"))
+        case .working, .preBreak, .breaking:
+            menu.addItem(item("Pause", #selector(pauseTimer), symbol: "pause.fill"))
+        }
+
+        if state != .idle {
+            let pauseFor = item("Pause For", nil, symbol: "moon.zzz")
+            let submenu = NSMenu()
+            for duration in PauseDuration.allCases where duration != .indefinitely {
+                let entry = item(duration.title, #selector(pauseForDuration(_:)))
+                entry.representedObject = duration
+                submenu.addItem(entry)
+            }
+            pauseFor.submenu = submenu
+            menu.addItem(pauseFor)
+        }
+
+        menu.addItem(.separator())
+
+        let canSkip = settings.allowSkippingBreaks
+
+        if case .breaking = state {
+            if canSkip {
+                menu.addItem(item("Skip Break", #selector(skipBreak), symbol: "forward.end.fill"))
+            }
+        } else {
+            menu.addItem(item("Take Break Now", #selector(takeBreak), key: "b", modifiers: [.command, .shift], symbol: "eye.slash"))
+        }
+
+        switch state {
+        case .working where canSkip, .preBreak where canSkip, .breaking where canSkip:
+            let postpone = item("Postpone Break", nil, symbol: "clock.arrow.circlepath")
+            let submenu = NSMenu()
+            for minutes in [1, 5, 15] {
+                let entry = item(minutes == 1 ? "1 Minute" : "\(minutes) Minutes", #selector(postponeBreak(_:)))
+                entry.tag = minutes
+                submenu.addItem(entry)
+            }
+            postpone.submenu = submenu
+            menu.addItem(postpone)
+        default:
+            break
+        }
+
+        if state != .idle {
+            menu.addItem(item("Stop Timer", #selector(stopTimer), key: "x", modifiers: [.command, .shift], symbol: "stop.fill"))
+        }
+
+        menu.addItem(.separator())
+
+        // Reminders
+        menu.addItem(item("Show Reminder", #selector(showReminder), key: "r", modifiers: [.command, .shift], symbol: "sparkles"))
+        menu.addItem(item("Show Water Reminder", #selector(showWaterReminder), key: "w", modifiers: [.command, .shift], symbol: "drop"))
+
+        menu.addItem(.separator())
+
+        menu.addItem(item("Settings...", #selector(openSettings), key: ",", symbol: "gearshape"))
+        menu.addItem(item("Check for Updates...", #selector(checkForUpdates), symbol: "arrow.down.circle"))
+
+        menu.addItem(.separator())
+
+        menu.addItem(item("Quit EyeBreak", #selector(quit), key: "q"))
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        statusLineItem = nil
+    }
+
+    private func item(
+        _ title: String,
+        _ action: Selector?,
+        key: String = "",
+        modifiers: NSEvent.ModifierFlags = [.command],
+        symbol: String? = nil
+    ) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.keyEquivalentModifierMask = modifiers
+        item.target = self
+        if let symbol {
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        }
+        return item
+    }
+
+    /// A non-interactive line of information.
+    private func infoItem(_ title: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
     }
     
     @objc func openSettings() {
@@ -258,9 +338,30 @@ class StatusBarController: NSObject, ObservableObject {
     @objc private func startTimer() {
         BreakTimerManager.shared.start()
     }
+
+    @objc private func pauseTimer() {
+        BreakTimerManager.shared.pause(for: .indefinitely)
+    }
+
+    @objc private func resumeTimer() {
+        BreakTimerManager.shared.resume()
+    }
+
+    @objc private func pauseForDuration(_ sender: NSMenuItem) {
+        guard let duration = sender.representedObject as? PauseDuration else { return }
+        BreakTimerManager.shared.pause(for: duration)
+    }
     
     @objc private func takeBreak() {
         BreakTimerManager.shared.takeBreakNow()
+    }
+
+    @objc private func skipBreak() {
+        BreakTimerManager.shared.skipBreak()
+    }
+
+    @objc private func postponeBreak(_ sender: NSMenuItem) {
+        BreakTimerManager.shared.postponeBreak(minutes: sender.tag)
     }
     
     @objc private func stopTimer() {
@@ -273,6 +374,10 @@ class StatusBarController: NSObject, ObservableObject {
     
     @objc private func showWaterReminder() {
         WaterReminderManager.shared.showWaterReminderNow()
+    }
+
+    @MainActor @objc private func checkForUpdates() {
+        UpdateChecker.shared.checkForUpdates()
     }
     
     @objc private func quit() {

@@ -31,6 +31,25 @@ class AppSettings: ObservableObject {
     // off unless the user asks for it.
     @AppStorage("pauseDuringMeetings") var pauseDuringMeetings: Bool = false
     @AppStorage("meetingPauseMode") private var meetingPauseModeRaw: String = MeetingPauseMode.screenSharing.rawValue
+    // Displays — which screens the full-screen break overlay covers.
+    @AppStorage("overlayDisplayMode") private var overlayDisplayModeRaw: String = OverlayDisplayMode.allDisplays.rawValue
+
+    // The pill under the menu bar that counts down the last seconds to a break.
+    @AppStorage("preBreakHeadsUpEnabled") var preBreakHeadsUpEnabled: Bool = true
+
+    // Breaks cannot be skipped or postponed when this is off.
+    @AppStorage("allowSkippingBreaks") var allowSkippingBreaks: Bool = true
+
+    // A locked or sleeping screen for at least a break's length counts as a break.
+    @AppStorage("countAwayAsBreak") var countAwayAsBreak: Bool = true
+
+    // Menu bar
+    @AppStorage("showMenuBarCountdown") var showMenuBarCountdown: Bool = true
+
+    // Global keyboard shortcuts (⌘⇧B and friends). They fire in every app, so
+    // they can collide with that app's own shortcuts; this lets them be turned off.
+    @AppStorage("globalShortcutsEnabled") var globalShortcutsEnabled: Bool = true
+
     @AppStorage("launchAtLogin") var launchAtLogin: Bool = false
     @AppStorage("hasLaunchedBefore") var hasLaunchedBefore: Bool = false
     @AppStorage("autoStartTimer") var autoStartTimer: Bool = true // Auto-start timer when app launches
@@ -73,6 +92,15 @@ class AppSettings: ObservableObject {
     @AppStorage("waterReminderThemeType") private var waterReminderThemeTypeRaw: String = ColorThemeType.defaultTheme.rawValue
     @AppStorage("waterReminderCustomTheme") private var waterReminderCustomThemeData: Data?
     
+    // Which built-in theme each surface is using, if any ("" = none). The
+    // theme's colours themselves live in the custom-theme slots above.
+    @AppStorage("ambientReminderBuiltInTheme") private var ambientBuiltInThemeID: String = ""
+    @AppStorage("breakOverlayBuiltInTheme") private var breakOverlayBuiltInThemeID: String = ""
+    @AppStorage("waterReminderBuiltInTheme") private var waterBuiltInThemeID: String = ""
+
+    // Light / dark / match system
+    @AppStorage("appAppearance") private var appAppearanceRaw: String = AppAppearance.system.rawValue
+
     // Cached random themes (regenerated each time a new overlay/reminder appears)
     private var cachedAmbientReminderRandomTheme: ColorTheme?
     private var cachedBreakOverlayRandomTheme: ColorTheme?
@@ -97,6 +125,11 @@ class AppSettings: ObservableObject {
         }
     }
     
+    var overlayDisplayMode: OverlayDisplayMode {
+        get { OverlayDisplayMode(rawValue: overlayDisplayModeRaw) ?? .allDisplays }
+        set { overlayDisplayModeRaw = newValue.rawValue }
+    }
+
     var meetingPauseMode: MeetingPauseMode {
         get { MeetingPauseMode(rawValue: meetingPauseModeRaw) ?? .screenSharing }
         set { meetingPauseModeRaw = newValue.rawValue }
@@ -325,6 +358,114 @@ class AppSettings: ObservableObject {
         }
     }
     
+    // MARK: - Theme Choices
+
+    /// The theme currently shown on a surface.
+    func theme(for surface: ThemeSurface) -> ColorTheme {
+        switch surface {
+        case .breakOverlay: return breakOverlayTheme
+        case .ambient:      return ambientReminderTheme
+        case .water:        return waterReminderTheme
+        }
+    }
+
+    private func themeType(for surface: ThemeSurface) -> ColorThemeType {
+        switch surface {
+        case .breakOverlay: return breakOverlayThemeType
+        case .ambient:      return ambientReminderThemeType
+        case .water:        return waterReminderThemeType
+        }
+    }
+
+    private func builtInThemeID(for surface: ThemeSurface) -> String {
+        switch surface {
+        case .breakOverlay: return breakOverlayBuiltInThemeID
+        case .ambient:      return ambientBuiltInThemeID
+        case .water:        return waterBuiltInThemeID
+        }
+    }
+
+    private func setStored(type: ColorThemeType, builtInID: String, theme: ColorTheme?, for surface: ThemeSurface) {
+        switch surface {
+        case .breakOverlay:
+            breakOverlayThemeType = type
+            breakOverlayBuiltInThemeID = builtInID
+            if let theme { breakOverlayTheme = theme }
+        case .ambient:
+            ambientReminderThemeType = type
+            ambientBuiltInThemeID = builtInID
+            if let theme { ambientReminderTheme = theme }
+        case .water:
+            waterReminderThemeType = type
+            waterBuiltInThemeID = builtInID
+            if let theme { waterReminderTheme = theme }
+        }
+    }
+
+    /// What is selected for a surface: the standard look, random colours, one
+    /// of the built-in themes, or the user's own colours.
+    func themeChoice(for surface: ThemeSurface) -> ThemeChoice {
+        switch themeType(for: surface) {
+        case .defaultTheme:
+            return .standard
+        case .randomColor:
+            return .random
+        case .custom:
+            let id = builtInThemeID(for: surface)
+            return BuiltInTheme.named(id) != nil ? .builtIn(id) : .custom
+        }
+    }
+
+    func setThemeChoice(_ choice: ThemeChoice, for surface: ThemeSurface) {
+        switch choice {
+        case .standard:
+            setStored(type: .defaultTheme, builtInID: "", theme: nil, for: surface)
+        case .random:
+            setStored(type: .randomColor, builtInID: "", theme: nil, for: surface)
+        case .builtIn(let id):
+            guard let builtIn = BuiltInTheme.named(id) else { return }
+            setStored(type: .custom, builtInID: id, theme: builtIn.theme, for: surface)
+        case .custom:
+            // Keeps whatever colours are there as the starting point.
+            setStored(type: .custom, builtInID: "", theme: nil, for: surface)
+        }
+        objectWillChange.send()
+    }
+
+    /// Saves hand-picked colours, which by definition are no longer a built-in theme.
+    func setCustomTheme(_ theme: ColorTheme, for surface: ThemeSurface) {
+        var custom = theme
+        custom.themeType = .custom
+        setStored(type: .custom, builtInID: "", theme: custom, for: surface)
+        objectWillChange.send()
+    }
+
+    /// The choice shared by every surface, or nil when they differ.
+    var sharedThemeChoice: ThemeChoice? {
+        let choices = Set(ThemeSurface.allCases.map { themeChoice(for: $0) })
+        return choices.count == 1 ? choices.first : nil
+    }
+
+    // MARK: - App Appearance
+
+    var appAppearance: AppAppearance {
+        get { AppAppearance(rawValue: appAppearanceRaw) ?? .system }
+        set {
+            appAppearanceRaw = newValue.rawValue
+            applyAppAppearance()
+        }
+    }
+
+    /// Applies the light/dark choice to every window. Called at launch and
+    /// whenever the setting changes.
+    func applyAppAppearance() {
+        switch appAppearance {
+        case .system: NSApp?.appearance = nil
+        case .light:  NSApp?.appearance = NSAppearance(named: .aqua)
+        case .dark:   NSApp?.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+
     // MARK: - Statistics Management
     
     private let statsKey = "breakStatistics"
@@ -398,6 +539,11 @@ class AppSettings: ObservableObject {
         idleThresholdMinutes = 5
         pauseDuringMeetings = false
         meetingPauseMode = .screenSharing
+        overlayDisplayMode = .allDisplays
+        allowSkippingBreaks = true
+        countAwayAsBreak = true
+        preBreakHeadsUpEnabled = true
+        showMenuBarCountdown = true
         dailyBreakGoal = 24
     }
     
