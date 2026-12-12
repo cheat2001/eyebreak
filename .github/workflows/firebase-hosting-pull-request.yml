@@ -32,6 +32,10 @@ jobs:
       
       - name: Build website
         run: npm run build
+        env:
+          # Address of the chatbot backend. Not a secret: it is compiled into
+          # the site. Without it the chatbot has nowhere to send questions.
+          VITE_CHAT_API_URL: ${{ vars.VITE_CHAT_API_URL }}
       
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
