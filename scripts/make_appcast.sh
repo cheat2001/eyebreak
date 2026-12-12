@@ -42,6 +42,15 @@ DOWNLOAD_URL="https://github.com/${REPO}/releases/download/v${VERSION}/${ZIP_NAM
 RELEASE_URL="https://github.com/${REPO}/releases/tag/v${VERSION}"
 PUB_DATE="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
 MIN_SYSTEM="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' EyeBreak/Info.plist 2>/dev/null || echo '14.0')"
+# The source Info.plist holds the build-setting placeholder
+# "$(MACOSX_DEPLOYMENT_TARGET)" rather than a number, and that literal was
+# ending up in the feed. Resolve it from the project instead.
+case "$MIN_SYSTEM" in
+    *'$('*|'')
+        MIN_SYSTEM="$(sed -n 's/.*MACOSX_DEPLOYMENT_TARGET = \([0-9.]*\);.*/\1/p' EyeBreak.xcodeproj/project.pbxproj | head -1)"
+        ;;
+esac
+MIN_SYSTEM="${MIN_SYSTEM:-14.0}"
 
 echo "Signing $ZIP_NAME ..."
 SIGNATURE="$("$SIGN_UPDATE" "$ZIP_PATH" --ed-key-file "$KEY_FILE" -p)"
