@@ -1,0 +1,91 @@
+<UserControl x:Class="EyeBreak.Views.AboutView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16">
+        <StackPanel Margin="0,0,8,0">
+
+            <!-- Identity Section -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel HorizontalAlignment="Center">
+                    <!-- Eye Icon -->
+                    <Border Width="84" Height="84" CornerRadius="42"
+                            Background="{StaticResource AccentBrush}" Margin="0,8,0,12">
+                        <TextBlock Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="40" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <TextBlock Text="EyeBreak" FontSize="22" FontWeight="SemiBold"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="VersionText" Text="Version 1.0.0" FontSize="14"
+                               Foreground="{StaticResource SubtleText}"
+                               HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                    <TextBlock Text="Regular breaks for healthier eyes, built on the 20-20-20 rule:&#x0a;every 20 minutes, look 20 feet away for 20 seconds."
+                               FontSize="13" Foreground="{StaticResource SubtleText}"
+                               TextAlignment="Center" TextWrapping="Wrap"
+                               Margin="0,12,0,8"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Links Section -->
+            <TextBlock Text="Links" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Button Style="{StaticResource SecondaryButton}" HorizontalContentAlignment="Left"
+                            Margin="0,0,0,6" Click="Website_Click">
+                        <Grid Width="400">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Website" FontWeight="Medium"/>
+                                <TextBlock Text="eyebreak2.web.app" FontSize="12" Foreground="{StaticResource SubtleText}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets"
+                                       VerticalAlignment="Center" Foreground="{StaticResource SubtleText}"/>
+                        </Grid>
+                    </Button>
+
+                    <Button Style="{StaticResource SecondaryButton}" HorizontalContentAlignment="Left"
+                            Margin="0,0,0,6" Click="Source_Click">
+                        <Grid Width="400">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Source Code" FontWeight="Medium"/>
+                                <TextBlock Text="github.com/cheat2001/eyebreak" FontSize="12" Foreground="{StaticResource SubtleText}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets"
+                                       VerticalAlignment="Center" Foreground="{StaticResource SubtleText}"/>
+                        </Grid>
+                    </Button>
+
+                    <Button Style="{StaticResource SecondaryButton}" HorizontalContentAlignment="Left"
+                            Click="Issues_Click">
+                        <Grid Width="400">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Report an Issue" FontWeight="Medium"/>
+                                <TextBlock Text="Bugs and feature requests" FontSize="12" Foreground="{StaticResource SubtleText}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets"
+                                       VerticalAlignment="Center" Foreground="{StaticResource SubtleText}"/>
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Free and open source under the MIT License.&#x0a;Your settings and statistics never leave this PC."
+                       FontSize="12" Foreground="{StaticResource SubtleText}"
+                       TextAlignment="Center" Margin="0,16,0,0"/>
+
+            <Border Height="20"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

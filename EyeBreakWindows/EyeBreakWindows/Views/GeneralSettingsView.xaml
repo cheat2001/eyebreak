@@ -1,0 +1,171 @@
+<UserControl x:Class="EyeBreak.Views.GeneralSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16">
+        <StackPanel Margin="0,0,8,0">
+
+            <!-- Timers Section -->
+            <TextBlock Text="Timers" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <!-- Eye Break Row -->
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Eye Break" FontWeight="Medium"/>
+                            <TextBlock x:Name="EyeBreakStatus" Text="Off" FontSize="12"
+                                       Foreground="{StaticResource SubtleText}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="EyeBreakCountdown" Grid.Column="2" Text="--:--"
+                                   FontSize="14" VerticalAlignment="Center" Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                    <Separator Margin="0,6"/>
+                    <!-- Ambient Row -->
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14" Foreground="#F39C12" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Ambient Reminder" FontWeight="Medium"/>
+                            <TextBlock x:Name="AmbientStatus" Text="Off" FontSize="12"
+                                       Foreground="{StaticResource SubtleText}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="AmbientCountdown" Grid.Column="2" Text="--:--"
+                                   FontSize="14" VerticalAlignment="Center" Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                    <Separator Margin="0,6"/>
+                    <!-- Water Row -->
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="&#xE945;" FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14" Foreground="#0984E3" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Water Reminder" FontWeight="Medium"/>
+                            <TextBlock x:Name="WaterStatus" Text="Off" FontSize="12"
+                                       Foreground="{StaticResource SubtleText}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="WaterCountdown" Grid.Column="2" Text="--:--"
+                                   FontSize="14" VerticalAlignment="Center" Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- General Section -->
+            <TextBlock Text="General" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <CheckBox x:Name="AutoStartCheck" Content="Auto-Start Timer" Style="{StaticResource ModernToggle}"
+                              ToolTip="Automatically start the break timer when the app launches"
+                              Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"/>
+                    <CheckBox x:Name="SoundCheck" Content="Enable Sound Effects" Style="{StaticResource ModernToggle}"
+                              Checked="Sound_Changed" Unchecked="Sound_Changed"/>
+                    <CheckBox x:Name="TrayCountdownCheck" Content="Show Countdown in System Tray" Style="{StaticResource ModernToggle}"
+                              Checked="TrayCountdown_Changed" Unchecked="TrayCountdown_Changed"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Smart Pause Section -->
+            <TextBlock Text="Smart Pause" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <CheckBox x:Name="IdleCheck" Content="Pause When I'm Away" Style="{StaticResource ModernToggle}"
+                              ToolTip="Pause the timer after a period without keyboard or mouse activity"
+                              Checked="Idle_Changed" Unchecked="Idle_Changed"/>
+                    <StackPanel x:Name="IdleThresholdPanel" Margin="28,4,0,0">
+                        <TextBlock Text="Away After" FontSize="12" Foreground="{StaticResource SubtleText}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="IdleThresholdCombo" Width="150" HorizontalAlignment="Left"
+                                  SelectionChanged="IdleThreshold_Changed">
+                            <ComboBoxItem Content="3 minutes" Tag="3"/>
+                            <ComboBoxItem Content="5 minutes" Tag="5" IsSelected="True"/>
+                            <ComboBoxItem Content="10 minutes" Tag="10"/>
+                            <ComboBoxItem Content="15 minutes" Tag="15"/>
+                        </ComboBox>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Session Type Section -->
+            <TextBlock Text="Session Type" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <ComboBox x:Name="SessionTypeCombo" Width="200" HorizontalAlignment="Left"
+                              SelectionChanged="SessionType_Changed">
+                        <ComboBoxItem Content="20-20-20" Tag="Standard" IsSelected="True"/>
+                        <ComboBoxItem Content="Pomodoro (25/5)" Tag="Pomodoro"/>
+                        <ComboBoxItem Content="Custom" Tag="Custom"/>
+                    </ComboBox>
+                    <TextBlock x:Name="SessionTypeDesc" FontSize="12" Foreground="{StaticResource SubtleText}"
+                               Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="20-20-20 rule: Every 20 minutes, look 20 feet away for 20 seconds"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Smart Schedule Section -->
+            <TextBlock Text="Smart Schedule" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <CheckBox x:Name="SmartScheduleCheck" Content="Enable Smart Schedule" Style="{StaticResource ModernToggle}"
+                              Checked="SmartSchedule_Changed" Unchecked="SmartSchedule_Changed"/>
+
+                    <StackPanel x:Name="SchedulePanel" Margin="0,8,0,0">
+                        <!-- Presets Grid -->
+                        <TextBlock Text="Quick Presets" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+                        <WrapPanel x:Name="PresetsPanel" Margin="0,0,0,12"/>
+
+                        <Separator Margin="0,4"/>
+
+                        <!-- Work Hours -->
+                        <TextBlock Text="Custom Work Hours" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource SubtleText}" Margin="0,12,0,8"/>
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel>
+                                <TextBlock Text="Start Time" FontSize="11" Foreground="{StaticResource SubtleText}"/>
+                                <ComboBox x:Name="StartHourCombo" Width="120" Margin="0,4"
+                                          SelectionChanged="WorkHours_Changed"/>
+                            </StackPanel>
+                            <TextBlock Text="&#x2192;" VerticalAlignment="Center" Margin="12,10,12,0" FontSize="16"
+                                       Foreground="{StaticResource SubtleText}"/>
+                            <StackPanel>
+                                <TextBlock Text="End Time" FontSize="11" Foreground="{StaticResource SubtleText}"/>
+                                <ComboBox x:Name="EndHourCombo" Width="120" Margin="0,4"
+                                          SelectionChanged="WorkHours_Changed"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Separator Margin="0,12"/>
+
+                        <!-- Active Days -->
+                        <TextBlock Text="Active Days" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource SubtleText}" Margin="0,8,0,8"/>
+                        <WrapPanel x:Name="DaysPanel"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Reset -->
+            <TextBlock Text="Reset" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <Button Content="&#xE72C; Reset to Defaults" Foreground="#E74C3C"
+                        Background="Transparent" BorderThickness="0" Cursor="Hand"
+                        HorizontalAlignment="Left" Click="Reset_Click"/>
+            </Border>
+
+            <Border Height="20"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

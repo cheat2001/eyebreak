@@ -152,6 +152,21 @@ build.log
 .vscode/
 .idea/
 
+# Android
+EyeBreakAndroid/.gradle/
+EyeBreakAndroid/build/
+EyeBreakAndroid/app/build/
+EyeBreakAndroid/local.properties
+EyeBreakAndroid/gradle/wrapper/gradle-wrapper.jar
+*.apk
+*.aab
+
+# Windows (.NET)
+EyeBreakWindows/**/bin/
+EyeBreakWindows/**/obj/
+EyeBreakWindows/.vs/
+*.user
+
 # Release artifacts produced by scripts/build_dmg.sh and the release workflow
 appcast.xml
 EyeBreak-v*.zip

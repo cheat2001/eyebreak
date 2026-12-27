@@ -1,0 +1,129 @@
+<UserControl x:Class="EyeBreak.Views.RemindersSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16">
+        <StackPanel Margin="0,0,8,0">
+
+            <!-- Ambient Section -->
+            <TextBlock Text="Ambient" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <CheckBox x:Name="AmbientCheck" Style="{StaticResource ModernToggle}"
+                              Checked="Ambient_Changed" Unchecked="Ambient_Changed">
+                        <StackPanel>
+                            <TextBlock Text="Ambient Reminders" FontWeight="Medium"/>
+                            <TextBlock Text="A small nudge to blink or look away, without stopping your work"
+                                       FontSize="12" Foreground="{StaticResource SubtleText}"/>
+                        </StackPanel>
+                    </CheckBox>
+
+                    <StackPanel x:Name="AmbientPanel" Margin="0,12,0,0">
+                        <TextBlock Text="Style" FontSize="12" Foreground="{StaticResource SubtleText}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="AmbientStyleCombo" Width="200" HorizontalAlignment="Left"
+                                  SelectionChanged="AmbientStyle_Changed">
+                            <ComboBoxItem Content="Animated Face" Tag="Face"/>
+                            <ComboBoxItem Content="Banner" Tag="Banner"/>
+                        </ComboBox>
+
+                        <Separator Margin="0,12"/>
+
+                        <!-- Interval -->
+                        <Grid Margin="0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Remind Every" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AmbientIntervalLabel" Grid.Column="1"
+                                       Foreground="{StaticResource SubtleText}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Slider x:Name="AmbientIntervalSlider" Minimum="1" Maximum="15" TickFrequency="1"
+                                IsSnapToTickEnabled="True" ValueChanged="AmbientInterval_Changed" Margin="0,0,0,8"/>
+
+                        <!-- Duration -->
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Stay on Screen" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AmbientDurationLabel" Grid.Column="1"
+                                       Foreground="{StaticResource SubtleText}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Slider x:Name="AmbientDurationSlider" Minimum="3" Maximum="15" TickFrequency="1"
+                                IsSnapToTickEnabled="True" ValueChanged="AmbientDuration_Changed" Margin="0,0,0,8"/>
+
+                        <Separator Margin="0,8"/>
+
+                        <CheckBox x:Name="CustomReminderCheck" Content="Use My Own Reminder" Style="{StaticResource ModernToggle}"
+                                  Checked="CustomReminder_Changed" Unchecked="CustomReminder_Changed"/>
+
+                        <StackPanel x:Name="CustomReminderPanel" Margin="28,4,0,0">
+                            <TextBlock Text="Message" FontSize="12" Foreground="{StaticResource SubtleText}"/>
+                            <TextBox x:Name="CustomReminderText" Width="300" HorizontalAlignment="Left" Margin="0,4"
+                                     TextChanged="CustomReminderText_Changed"/>
+                        </StackPanel>
+
+                        <Button Content="Show a Reminder Now" Style="{StaticResource SecondaryButton}"
+                                HorizontalAlignment="Left" Margin="0,12,0,0"
+                                Click="ShowAmbient_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Water Section -->
+            <TextBlock Text="Water" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <CheckBox x:Name="WaterCheck" Style="{StaticResource ModernToggle}"
+                              Checked="Water_Changed" Unchecked="Water_Changed">
+                        <StackPanel>
+                            <TextBlock Text="Water Reminders" FontWeight="Medium"/>
+                            <TextBlock Text="Stay hydrated through long sessions"
+                                       FontSize="12" Foreground="{StaticResource SubtleText}"/>
+                        </StackPanel>
+                    </CheckBox>
+
+                    <StackPanel x:Name="WaterPanel" Margin="0,12,0,0">
+                        <TextBlock Text="Remind Every" FontSize="12" Foreground="{StaticResource SubtleText}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="WaterIntervalCombo" Width="200" HorizontalAlignment="Left"
+                                  SelectionChanged="WaterInterval_Changed">
+                            <ComboBoxItem Content="30 minutes" Tag="1800"/>
+                            <ComboBoxItem Content="45 minutes" Tag="2700"/>
+                            <ComboBoxItem Content="1 hour" Tag="3600"/>
+                            <ComboBoxItem Content="1.5 hours" Tag="5400"/>
+                            <ComboBoxItem Content="2 hours" Tag="7200"/>
+                        </ComboBox>
+
+                        <Separator Margin="0,12"/>
+
+                        <TextBlock Text="Show As" FontSize="12" Foreground="{StaticResource SubtleText}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="WaterStyleCombo" Width="200" HorizontalAlignment="Left"
+                                  SelectionChanged="WaterStyle_Changed">
+                            <ComboBoxItem Content="Animated Drop" Tag="Drop"/>
+                            <ComboBoxItem Content="Blur Screen" Tag="BlurScreen"/>
+                            <ComboBoxItem Content="Ambient Pop-up" Tag="Ambient"/>
+                        </ComboBox>
+
+                        <Separator Margin="0,12"/>
+
+                        <CheckBox x:Name="CustomWaterCheck" Content="Use My Own Reminder" Style="{StaticResource ModernToggle}"
+                                  Checked="CustomWater_Changed" Unchecked="CustomWater_Changed"/>
+
+                        <StackPanel x:Name="CustomWaterPanel" Margin="28,4,0,0">
+                            <TextBlock Text="Message" FontSize="12" Foreground="{StaticResource SubtleText}"/>
+                            <TextBox x:Name="CustomWaterText" Width="300" HorizontalAlignment="Left" Margin="0,4"
+                                     TextChanged="CustomWaterText_Changed"/>
+                        </StackPanel>
+
+                        <Button Content="Show a Water Reminder Now" Style="{StaticResource SecondaryButton}"
+                                HorizontalAlignment="Left" Margin="0,12,0,0"
+                                Click="ShowWater_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Height="20"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

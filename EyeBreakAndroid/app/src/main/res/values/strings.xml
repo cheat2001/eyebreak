@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EyeBreak</string>
+    <string name="timer_channel_name">Timer</string>
+    <string name="timer_channel_description">Countdown timer notifications</string>
+    <string name="break_channel_name">Breaks</string>
+    <string name="break_channel_description">Break reminder notifications</string>
+    <string name="water_channel_name">Water Reminders</string>
+    <string name="water_channel_description">Water reminder notifications</string>
+    <string name="ambient_channel_name">Ambient Reminders</string>
+    <string name="ambient_channel_description">Ambient reminder notifications</string>
+</resources>

@@ -1,0 +1,134 @@
+<UserControl x:Class="EyeBreak.Views.BreakSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16">
+        <StackPanel Margin="0,0,8,0">
+
+            <!-- Timing Section -->
+            <TextBlock Text="Timing" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <!-- Work Interval -->
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Work Interval" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="WorkIntervalLabel" Grid.Column="1" VerticalAlignment="Center"
+                                   Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                    <Slider x:Name="WorkIntervalSlider" Minimum="10" Maximum="60" TickFrequency="1"
+                            IsSnapToTickEnabled="True" ValueChanged="WorkInterval_Changed" Margin="0,4,0,12"/>
+
+                    <!-- Break Duration -->
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Break Duration" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="BreakDurationLabel" Grid.Column="1" VerticalAlignment="Center"
+                                   Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                    <Slider x:Name="BreakDurationSlider" Minimum="10" Maximum="120" TickFrequency="1"
+                            IsSnapToTickEnabled="True" ValueChanged="BreakDuration_Changed" Margin="0,4,0,12"/>
+
+                    <!-- Pre-Break Warning -->
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Pre-Break Warning" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PreBreakLabel" Grid.Column="1" VerticalAlignment="Center"
+                                   Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                    <Slider x:Name="PreBreakSlider" Minimum="10" Maximum="60" TickFrequency="1"
+                            IsSnapToTickEnabled="True" ValueChanged="PreBreak_Changed" Margin="0,4,0,4"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Break Style Section -->
+            <TextBlock Text="Break Style" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <WrapPanel x:Name="BreakStylePanel" Margin="0,0,0,12"/>
+                    <TextBlock x:Name="BreakStyleDesc" FontSize="12" Foreground="{StaticResource SubtleText}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- During a Break Section -->
+            <TextBlock Text="During a Break" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <CheckBox x:Name="AllowSkipCheck" Content="Allow Skipping Breaks" Style="{StaticResource ModernToggle}"
+                              ToolTip="When off, a break cannot be skipped. Pressing Esc three times still ends it."
+                              Checked="AllowSkip_Changed" Unchecked="AllowSkip_Changed"/>
+                    <TextBlock x:Name="SkipHint" FontSize="12" Foreground="{StaticResource SubtleText}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Eye Exercise Section -->
+            <TextBlock Text="Eye Exercise" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Exercise Interval" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ExerciseIntervalLabel" Grid.Column="1" VerticalAlignment="Center"
+                                   Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                    <Slider x:Name="ExerciseIntervalSlider" Minimum="2" Maximum="10" TickFrequency="1"
+                            IsSnapToTickEnabled="True" ValueChanged="ExerciseInterval_Changed" Margin="0,4,0,12"/>
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Exercise Duration" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ExerciseDurationLabel" Grid.Column="1" VerticalAlignment="Center"
+                                   Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                    <Slider x:Name="ExerciseDurationSlider" Minimum="1" Maximum="30" TickFrequency="1"
+                            IsSnapToTickEnabled="True" ValueChanged="ExerciseDuration_Changed" Margin="0,4,0,4"/>
+
+                    <TextBlock Text="Exercise interval controls how long to hold each eye position"
+                               FontSize="11" Foreground="{StaticResource SubtleText}" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Goals Section -->
+            <TextBlock Text="Goals" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Daily Break Goal" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button Content="-" Width="30" Height="30" Click="GoalDown_Click"
+                                    Style="{StaticResource SecondaryButton}"/>
+                            <TextBlock x:Name="GoalLabel" Width="40" TextAlignment="Center"
+                                       VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16"/>
+                            <Button Content="+" Width="30" Height="30" Click="GoalUp_Click"
+                                    Style="{StaticResource SecondaryButton}"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Set a target for breaks to take each day"
+                               FontSize="12" Foreground="{StaticResource SubtleText}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Border Height="20"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

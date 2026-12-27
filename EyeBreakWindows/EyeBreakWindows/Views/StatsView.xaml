@@ -1,0 +1,73 @@
+<UserControl x:Class="EyeBreak.Views.StatsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16">
+        <StackPanel Margin="0,0,8,0">
+
+            <!-- Today Section -->
+            <TextBlock Text="Today" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                        <TextBlock x:Name="TodayCompleted" Text="0" FontSize="32" FontWeight="Bold"
+                                   Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Breaks Taken" FontSize="12" Foreground="{StaticResource SubtleText}"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                        <TextBlock x:Name="TodaySkipped" Text="0" FontSize="32" FontWeight="Bold"
+                                   Foreground="{StaticResource WarningBrush}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Breaks Skipped" FontSize="12" Foreground="{StaticResource SubtleText}"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                        <TextBlock x:Name="TodayTime" Text="0m" FontSize="32" FontWeight="Bold"
+                                   Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Break Time" FontSize="12" Foreground="{StaticResource SubtleText}"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Daily Goal Section -->
+            <TextBlock Text="Daily Goal" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="GoalProgress" Text="0 / 24 breaks" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="GoalPercent" Grid.Column="1" Foreground="{StaticResource SubtleText}"/>
+                    </Grid>
+                    <Border Height="8" CornerRadius="4" Background="#E8E8E8" Margin="0,8,0,0">
+                        <Border x:Name="GoalBar" Height="8" CornerRadius="4"
+                                Background="{StaticResource AccentBrush}" HorizontalAlignment="Left"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- History Section -->
+            <TextBlock Text="Last 7 Days" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel x:Name="HistoryPanel"/>
+            </Border>
+
+            <!-- Reset Stats -->
+            <Button Content="Reset Statistics" Foreground="#E74C3C"
+                    Background="Transparent" BorderThickness="0" Cursor="Hand"
+                    HorizontalAlignment="Left" Margin="0,8" Click="ResetStats_Click"/>
+
+            <Border Height="20"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

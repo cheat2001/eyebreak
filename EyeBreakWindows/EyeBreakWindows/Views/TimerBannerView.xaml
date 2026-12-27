@@ -1,0 +1,67 @@
+<UserControl x:Class="EyeBreak.Views.TimerBannerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="White">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="3"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="20,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Status Icon -->
+            <Border Grid.Column="0" Width="40" Height="40" CornerRadius="20"
+                    Background="{Binding StatusColor, FallbackValue=#1A0984E3}" Margin="0,0,14,0">
+                <TextBlock x:Name="StatusIcon" Text="&#xE7B3;"
+                           FontFamily="Segoe MDL2 Assets" FontSize="17"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{StaticResource AccentBrush}"/>
+            </Border>
+
+            <!-- Status Text -->
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock x:Name="StatusLabel" Text="TIMER OFF"
+                           FontSize="11" FontWeight="SemiBold"
+                           Foreground="{StaticResource SubtleText}"
+                           CharacterSpacing="60"/>
+                <TextBlock x:Name="DetailLabel" Text="Start whenever you're ready"
+                           FontSize="15" FontWeight="Medium"/>
+            </StackPanel>
+
+            <!-- Control Buttons -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="StartBtn" Content="&#xE768; Start"
+                        Style="{StaticResource AccentButton}" Margin="0,0,8,0"
+                        Click="Start_Click"/>
+                <Button x:Name="BreakNowBtn" Content="Break Now"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
+                        Click="BreakNow_Click" Visibility="Collapsed"/>
+                <Button x:Name="PauseBtn" Content="Pause"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
+                        Click="Pause_Click" Visibility="Collapsed"/>
+                <Button x:Name="ResumeBtn" Content="&#xE768; Resume"
+                        Style="{StaticResource AccentButton}" Margin="0,0,8,0"
+                        Click="Resume_Click" Visibility="Collapsed"/>
+                <Button x:Name="StopBtn" Content="Stop"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
+                        Click="Stop_Click" Visibility="Collapsed"/>
+                <Button x:Name="SkipBtn" Content="Skip Break"
+                        Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
+                        Click="Skip_Click" Visibility="Collapsed"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Progress Bar -->
+        <Grid Grid.Row="1">
+            <Rectangle Fill="#0A000000"/>
+            <Rectangle x:Name="ProgressBar" Fill="{StaticResource AccentBrush}"
+                       HorizontalAlignment="Left" Width="0"/>
+        </Grid>
+    </Grid>
+</UserControl>

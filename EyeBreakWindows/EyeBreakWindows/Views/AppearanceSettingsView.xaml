@@ -1,0 +1,47 @@
+<UserControl x:Class="EyeBreak.Views.AppearanceSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16">
+        <StackPanel Margin="0,0,8,0">
+
+            <!-- Theme Section -->
+            <TextBlock Text="Theme" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Applies to the break screen and to ambient and water reminders."
+                               FontSize="12" Foreground="{StaticResource SubtleText}" Margin="0,0,0,12"/>
+                    <WrapPanel x:Name="ThemeGallery"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Break Screen Theme -->
+            <TextBlock Text="Break Screen" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <WrapPanel x:Name="BreakThemeGallery"/>
+                    <Border x:Name="BreakPreview" Height="60" CornerRadius="8" Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Ambient Reminders Theme -->
+            <TextBlock Text="Ambient Reminders" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <WrapPanel x:Name="AmbientThemeGallery"/>
+                    <Border x:Name="AmbientPreview" Height="60" CornerRadius="8" Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Water Reminders Theme -->
+            <TextBlock Text="Water Reminders" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <WrapPanel x:Name="WaterThemeGallery"/>
+                    <Border x:Name="WaterPreview" Height="60" CornerRadius="8" Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Border Height="20"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
